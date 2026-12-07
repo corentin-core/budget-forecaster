@@ -2337,6 +2337,9 @@ msgstr "Passées"
 msgid "Nothing this month"
 msgstr "Rien ce mois-ci"
 
+msgid "Nothing planned"
+msgstr "Rien de prévu"
+
 msgid "instead of {usual}"
 msgstr "au lieu de {usual}"
 

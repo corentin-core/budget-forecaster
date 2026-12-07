@@ -42,6 +42,7 @@ from budget_forecaster.web.viewmodels import (
     build_target_form,
     build_target_list,
     can_end_today,
+    has_several_occurrences,
     monthly_budget_form,
     target_form_from_submitted,
 )
@@ -308,6 +309,8 @@ async def occurrence_amount_form(
 ) -> Response:
     """Return the in-place form that sets the amount of one occurrence."""
     target = _get_target(app, ref.kind, ref.target_id)
+    if not has_several_occurrences(target):
+        raise HTTPException(status_code=404)
     value = f"{target.amount_of(ref.start):.2f}".replace(".", ",")
     return _render_occurrence(request, app, ref, value=value)
 
@@ -325,6 +328,11 @@ async def set_occurrence_amount(
     """
     target = _get_target(app, ref.kind, ref.target_id)
     raw = forms.form_to_dict(await request.form()).get("amount", "")
+    if not has_several_occurrences(target):
+        # A target edited down to one occurrence can only drop its stored amount.
+        if ref.start not in target.iteration_amounts:
+            raise HTTPException(status_code=404)
+        raw = str(target.amount)
     target_type = (
         LinkType.PLANNED_OPERATION if ref.kind == _PLANNED else LinkType.BUDGET
     )

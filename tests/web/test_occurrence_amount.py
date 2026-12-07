@@ -1,7 +1,10 @@
 """Tests for the occurrences page: upcoming rows and the amount of one occurrence."""
 
 import re
+from datetime import date, timedelta
 
+from dateutil.relativedelta import relativedelta
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from budget_forecaster.web.formatting import format_signed_eur
@@ -23,6 +26,33 @@ def _row(html: str, day: str) -> str:
 
 def _days(card: str) -> list[str]:
     return re.findall(r'<li id="occ-([\d-]+)"', card)
+
+
+def _planned_url(client: TestClient, description: str) -> str:
+    page = client.get("/targets?view=planned&submitted=1").text
+    found = re.search(rf"/targets/planned/(\d+)\?return_to[^>]*>\s*{description}", page)
+    assert found, f"planned operation {description!r} should be listed"
+    return f"/targets/planned/{found.group(1)}"
+
+
+def _gym_form(start: date, period_unit: str, end: date | None) -> dict[str, str]:
+    return {
+        "description": "Gym",
+        "amount": "-30",
+        "category": "OTHER",
+        "start_date": start.isoformat(),
+        "recurring": "yes",
+        "period_value": "1",
+        "period_unit": period_unit,
+        "end_date": end.isoformat() if end else "",
+        "return_to": "/targets",
+    }
+
+
+def _start(app: FastAPI) -> date:
+    """A start date the upcoming card lists."""
+    balance_date: date = app.state.app_service.balance_date
+    return balance_date + timedelta(days=10)
 
 
 def _set_amount(client: TestClient, target: str, day: str, amount: str) -> str:
@@ -85,14 +115,8 @@ class TestPage:
         self, client: TestClient
     ) -> None:
         """A one-off stored as a recurrence ending on its start has one occurrence."""
-        page = client.get("/targets?view=planned&submitted=1").text
-        found = re.search(
-            r"/targets/planned/(\d+)\?return_to[^>]*>\s*Apartment security deposit",
-            page,
-        )
-        assert found, "the demo should have a one-off planned operation"
-
-        html = client.get(f"/targets/planned/{found.group(1)}/history").text
+        target = _planned_url(client, "Apartment security deposit")
+        html = client.get(f"{target}/history").text
         assert 'id="occ-' in html
         assert "Montant…" not in html
 
@@ -152,9 +176,14 @@ class TestAmount:
         self, client: TestClient
     ) -> None:
         """A late occurrence set to zero no longer asks for a payment."""
-        found = re.search(r"/overdue/(\d+)/([\d-]+)/link", client.get("/").text)
-        assert found, "the demo should have an overdue occurrence"
-        op_id, day = found.groups()
+        late = re.findall(r"/overdue/(\d+)/([\d-]+)/link", client.get("/").text)
+        recurring = [
+            (op_id, day)
+            for op_id, day in late
+            if "Montant…" in client.get(f"/targets/planned/{op_id}/history").text
+        ]
+        assert recurring, "the demo should have a late recurring payment"
+        op_id, day = recurring[0]
         target = f"/targets/planned/{op_id}"
 
         row = _set_amount(client, target, day, "0")
@@ -178,3 +207,52 @@ class TestAmount:
         row = _set_amount(client, _GROCERIES, day, "50")
         assert "occ-amount-form" in row
         assert "Une période garde le signe du budget" in row
+
+    def test_zero_on_a_weekly_item_reads_nothing_planned(
+        self, client: TestClient, app: FastAPI
+    ) -> None:
+        """A zero on a weekly item does not speak of the month."""
+        client.post("/targets/planned", data=_gym_form(_start(app), "weeks", None))
+        target = _planned_url(client, "Gym")
+        day = _days(_card(client.get(f"{target}/history").text, "upcoming"))[0]
+
+        row = _set_amount(client, target, day, "0")
+        assert "Rien de prévu" in row
+        assert "Rien ce mois-ci" not in row
+
+
+class TestSingleOccurrence:
+    """A target with one occurrence has no usual amount to depart from."""
+
+    def test_one_off_refuses_an_amount(self, client: TestClient) -> None:
+        """Neither the form nor a hand-typed submit reaches the one-off."""
+        target = _planned_url(client, "Apartment security deposit")
+        day = _days(client.get(f"{target}/history").text)[0]
+
+        assert client.get(f"{target}/occurrences/{day}/amount").status_code == 404
+        response = client.post(
+            f"{target}/occurrences/{day}/amount", data={"amount": "-1"}
+        )
+        assert response.status_code == 404
+
+    def test_stored_amount_can_still_be_restored(
+        self, client: TestClient, app: FastAPI
+    ) -> None:
+        """An amount left on a target edited down to one occurrence can go."""
+        start = _start(app)
+        two = _gym_form(start, "months", start + relativedelta(months=1))
+        client.post("/targets/planned", data=two)
+        target = _planned_url(client, "Gym")
+        day = start.isoformat()
+        _set_amount(client, target, day, "-5")
+        client.post(target, data={**two, "end_date": day})
+
+        row = _row(client.get(f"{target}/history").text, day)
+        assert "Rétablir" in row
+        assert "Montant…" not in row
+        row = _set_amount(client, target, day, "-30")
+        assert "au lieu de" not in row
+        response = client.post(
+            f"{target}/occurrences/{day}/amount", data={"amount": "-30"}
+        )
+        assert response.status_code == 404

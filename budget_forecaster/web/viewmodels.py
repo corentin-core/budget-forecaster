@@ -247,6 +247,7 @@ class TargetFormView(NamedTuple):
     can_split: bool
     can_end: bool  # a running recurrence that the End button stops today
     has_occurrences: bool  # several occurrences, each of which can take an amount
+    monthly: bool  # a recurrence of one month, whose occurrences read as months
     keywords: str
     approx_days: str
     approx_ratio: str
@@ -272,6 +273,14 @@ def _end_date_field(range_: DateRangeInterface) -> str:
         if range_.last_date != date.max:
             return range_.last_date.strftime("%Y-%m-%d")
     return ""
+
+
+def has_several_occurrences(target: Target) -> bool:
+    """Whether the target has more than one occurrence.
+
+    A one-off is stored as a recurrence ending on its start: it has one.
+    """
+    return len(list(islice(target.date_range.iterate_over_date_ranges(), 2))) > 1
 
 
 def can_end_today(target: Target, today: date) -> bool:
@@ -318,6 +327,7 @@ def build_target_form(
             can_split=False,
             can_end=False,
             has_occurrences=False,
+            monthly=False,
             keywords="",
             approx_days="5",
             approx_ratio="0.05",
@@ -358,11 +368,8 @@ def build_target_form(
         end_date=_end_date_field(target.date_range),
         can_split=not is_new and recurring,
         can_end=not is_new and can_end_today(target, date.today()),
-        # A one-off is stored as a recurrence ending on its start: one occurrence.
-        has_occurrences=(
-            recurring
-            and len(list(islice(target.date_range.iterate_over_date_ranges(), 2))) > 1
-        ),
+        has_occurrences=has_several_occurrences(target),
+        monthly=period == relativedelta(months=1),
         keywords=keywords,
         approx_days=approx_days,
         approx_ratio=approx_ratio,
@@ -447,6 +454,7 @@ def build_planned_form_from_operation(operation: HistoricOperation) -> TargetFor
         can_split=False,
         can_end=False,
         has_occurrences=False,
+        monthly=False,
         keywords=name,
         approx_days="5",
         approx_ratio="0.05",
@@ -534,6 +542,7 @@ def target_form_from_submitted(
         can_split=False,
         can_end=False,
         has_occurrences=False,
+        monthly=False,
         keywords=get("keywords", ""),
         approx_days=get("approx_days", "5"),
         approx_ratio=get("approx_ratio", "0.05"),

@@ -302,9 +302,10 @@ unlinked operations. Each operation opens its own page. For a planned operation,
 **Montant…**, under each occurrence of a recurring item, sets the amount of that
 occurrence only. Type it the way you write it, such as "1 000,50" or "-950". The
 occurrence then shows its amount, with the usual one under it, and the forecast and the
-margin count it. A zero amount reads "Rien ce mois-ci": the occurrence is not expected,
-and it is never late. **Rétablir** brings the usual amount back. A budget period keeps
-the sign of the budget. On Accueil, each upcoming payment opens its row on this page.
+margin count it. A zero amount reads "Rien ce mois-ci" on a monthly item, "Rien de
+prévu" on any other: the occurrence is not expected, and it is never late. **Rétablir**
+brings the usual amount back. A budget period keeps the sign of the budget. On Accueil,
+each upcoming payment opens its row on this page.
 
 Splitting a recurring item from a chosen date is a separate submission: tap **Scinder**,
 give the date and the new values, then confirm with the **Scinder** button under them.
