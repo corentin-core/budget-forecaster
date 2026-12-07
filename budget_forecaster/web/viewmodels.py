@@ -96,6 +96,7 @@ class CategoryRow(NamedTuple):
     key: str
     planned: float
     actual: float
+    linked_actual: float
     forecast: float
     remaining: float
     is_income: bool
@@ -114,14 +115,17 @@ class MonthView(NamedTuple):
     unforecasted: tuple[CategoryRow, ...]
     exp_planned: float
     exp_actual: float
+    exp_linked_actual: float
     exp_forecast: float
     exp_remaining: float
     inc_planned: float
     inc_actual: float
+    inc_linked_actual: float
     inc_forecast: float
     inc_remaining: float
     total_planned: float
     total_actual: float
+    total_linked_actual: float
     total_forecast: float
     total_remaining: float
     margin: MarginInfo | None
@@ -134,6 +138,7 @@ class MonthHealth(NamedTuple):
     month: date
     planned: float
     actual: float
+    linked_actual: float
     ratio: float | None
     rows: tuple[CategoryRow, ...]
 
@@ -143,12 +148,13 @@ def _row(key: str, data: CategoryBudget) -> CategoryRow:
         key=key,
         planned=data["planned"],
         actual=data["actual"],
+        linked_actual=data["linked_actual"],
         forecast=data["forecast"],
         remaining=data["forecast"] - data["actual"],
         is_income=data["is_income"],
         is_forecasted=data["planned"] != 0,
         consumption=consumption(
-            data["actual"], data["planned"], is_income=data["is_income"]
+            data["linked_actual"], data["planned"], is_income=data["is_income"]
         ),
     )
 
@@ -170,6 +176,7 @@ def _find_summary(
 class _SideTotals(NamedTuple):
     planned: float
     actual: float
+    linked_actual: float
     forecast: float
     remaining: float
 
@@ -179,6 +186,7 @@ def _side_totals(rows: list[CategoryRow], *, is_income: bool) -> _SideTotals:
     return _SideTotals(
         planned=sum(r.planned for r in side),
         actual=sum(r.actual for r in side),
+        linked_actual=sum(r.linked_actual for r in side),
         forecast=sum(r.forecast for r in side),
         remaining=sum(r.remaining for r in side),
     )
@@ -211,14 +219,17 @@ def build_month_view(app: ApplicationService, month: date) -> MonthView:
         unforecasted=unforecasted,
         exp_planned=exp.planned,
         exp_actual=exp.actual,
+        exp_linked_actual=exp.linked_actual,
         exp_forecast=exp.forecast,
         exp_remaining=exp.remaining,
         inc_planned=inc.planned,
         inc_actual=inc.actual,
+        inc_linked_actual=inc.linked_actual,
         inc_forecast=inc.forecast,
         inc_remaining=inc.remaining,
         total_planned=exp.planned + inc.planned,
         total_actual=exp.actual + inc.actual,
+        total_linked_actual=exp.linked_actual + inc.linked_actual,
         total_forecast=total_forecast,
         total_remaining=total_forecast - exp.actual - inc.actual,
         margin=margin,
@@ -709,13 +720,15 @@ def build_month_health(app: ApplicationService, month: date) -> MonthHealth | No
     expenses = [r for r in rows if not r.is_income and r.is_forecasted]
     planned = sum(r.planned for r in expenses)
     actual = sum(r.actual for r in expenses)
-    ratio = abs(actual) / abs(planned) if planned else None
+    linked_actual = sum(r.linked_actual for r in expenses)
+    ratio = abs(linked_actual) / abs(planned) if planned else None
     # Heaviest budgets first, so the home glance surfaces what matters.
     by_weight = tuple(sorted(expenses, key=lambda r: abs(r.planned), reverse=True))
     return MonthHealth(
         month=month,
         planned=planned,
         actual=actual,
+        linked_actual=linked_actual,
         ratio=ratio,
         rows=by_weight,
     )

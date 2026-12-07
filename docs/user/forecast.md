@@ -140,8 +140,11 @@ per-category view with these columns:
 
 - **Planned**: The full budget amount for the period
 - **Actual**: Sum of real bank operations linked to this category
+- **Of which planned**: The part of Actual linked to a planned operation or a budget
 - **Forecast**: Projected spending for the current period based on links
 - **Remaining**: Forecast minus Actual — how much is left
+- **Consumption**: Of which planned divided by Planned, so spending outside the plan
+  leaves the bar where it is
 
 See [Web App](web-app.md) for the full monthly review documentation.
 

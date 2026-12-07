@@ -505,6 +505,60 @@ class TestComputeBudgetForecast:
         # Forecast = Actual (-100) + not-yet-realized (-200) = -300
         assert march["Forecast"] == -300.0
 
+    def test_linked_actual_leaves_out_unplanned_spending(self) -> None:
+        """Spending linked to no target stays out of LinkedActual."""
+        operations = (
+            HistoricOperation(
+                unique_id=1,
+                description="Concert tickets",
+                amount=Amount(-18.0),
+                category=Category.ENTERTAINMENT,
+                operation_date=date(2023, 3, 5),
+            ),
+            HistoricOperation(
+                unique_id=2,
+                description="SPOTIFY",
+                amount=Amount(-21.0),
+                category=Category.ENTERTAINMENT,
+                operation_date=date(2023, 4, 10),
+            ),
+        )
+        streaming_account = Account(
+            name="Test",
+            balance=5000.0,
+            currency="EUR",
+            balance_date=date(2023, 4, 30),
+            operations=operations,
+        )
+        planned_op = PlannedOperation(
+            record_id=1,
+            description="Spotify",
+            amount=Amount(-21.0),
+            category=Category.ENTERTAINMENT,
+            date_range=RecurringDay(date(2023, 3, 10), period=relativedelta(months=1)),
+        )
+        link = OperationLink(
+            operation_unique_id=2,
+            target_type=LinkType.PLANNED_OPERATION,
+            target_id=1,
+            iteration_date=date(2023, 4, 10),
+        )
+
+        analyzer = AccountAnalyzer(
+            streaming_account, Forecast((planned_op,), ()), (link,)
+        )
+        df = analyzer.compute_budget_forecast(date(2023, 3, 1), date(2023, 4, 30))
+
+        # March: the subscription is still due, the concert is extra
+        march = df.loc[str(Category.ENTERTAINMENT)]["2023-03-01"]
+        assert march["Actual"] == -18.0
+        assert march["LinkedActual"] == 0.0
+        assert march["Forecast"] == -39.0
+        # April: the subscription is paid and linked
+        april = df.loc[str(Category.ENTERTAINMENT)]["2023-04-01"]
+        assert april["Actual"] == -21.0
+        assert april["LinkedActual"] == -21.0
+
 
 def _holidays_account(
     balance_date: date, spending: tuple[tuple[date, float], ...]

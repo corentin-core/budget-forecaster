@@ -12,9 +12,15 @@ from budget_forecaster.core.date_range import RecurringDay
 from budget_forecaster.core.types import Category
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
 from budget_forecaster.domain.operation.planned_operation import PlannedOperation
+from budget_forecaster.services.forecast.forecast_service import (
+    CategoryBudget,
+    MonthlySummary,
+)
 from budget_forecaster.web.viewmodels import (
     Consumption,
     add_months,
+    build_month_health,
+    build_month_view,
     build_operation_seed,
     build_planned_form_from_operation,
     consumption,
@@ -101,6 +107,52 @@ class TestConsumption:
         """An expense where income was planned is always bad."""
         result = consumption(-30.0, 100.0, is_income=True)
         assert result is not None and result.bad
+
+
+def _app_with_entertainment(month: date) -> MagicMock:
+    """An app whose month has a 21 EUR plan, nothing paid on it, 18 EUR extra."""
+    app = MagicMock()
+    app.get_monthly_summary.return_value = [
+        MonthlySummary(
+            month=pd.Timestamp(month),
+            categories={
+                "entertainment": CategoryBudget(
+                    planned=-21.0,
+                    actual=-18.0,
+                    linked_actual=0.0,
+                    forecast=-39.0,
+                    is_income=False,
+                )
+            },
+        )
+    ]
+    return app
+
+
+class TestConsumptionOfThePlan:
+    """The bar and the home gauge measure what was paid on the plan."""
+
+    def test_month_row_ignores_unplanned_spending(self) -> None:
+        """Extra spending in the category does not fill the bar."""
+        view = build_month_view(
+            _app_with_entertainment(date(2023, 3, 1)), date(2023, 3, 1)
+        )
+        (row,) = view.planned_expenses
+        assert (row.actual, row.linked_actual) == (-18.0, 0.0)
+        assert row.consumption == Consumption(ratio=0.0, over=False, bad=False)
+        assert (view.exp_actual, view.exp_linked_actual) == (-18.0, 0.0)
+
+    def test_home_gauge_ignores_unplanned_spending(self) -> None:
+        """The home ratio reads the linked part, the actual stays shown."""
+        health = build_month_health(
+            _app_with_entertainment(date(2023, 3, 1)), date(2023, 3, 1)
+        )
+        assert health is not None
+        assert (health.actual, health.linked_actual, health.ratio) == (
+            -18.0,
+            0.0,
+            0.0,
+        )
 
 
 def _operation(

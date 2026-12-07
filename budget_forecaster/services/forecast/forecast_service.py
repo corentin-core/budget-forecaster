@@ -57,6 +57,8 @@ class CategoryBudget(TypedDict):
 
     planned: float
     actual: float
+    linked_actual: float
+    """Part of actual from operations linked to a planned operation or a budget."""
     forecast: float
     is_income: bool
 
@@ -668,6 +670,9 @@ class ForecastService:  # pylint: disable=too-many-public-methods
 
                 planned = _df_value(df, month, category, BudgetColumn.TOTAL_PLANNED)
                 actual = _df_value(df, month, category, BudgetColumn.ACTUAL)
+                linked_actual = _df_value(
+                    df, month, category, BudgetColumn.LINKED_ACTUAL
+                )
                 projected = _df_value(df, month, category, BudgetColumn.FORECAST)
 
                 if any((planned != 0, actual != 0, projected != 0)):
@@ -678,6 +683,7 @@ class ForecastService:  # pylint: disable=too-many-public-methods
                     categories[str(category)] = CategoryBudget(
                         planned=planned,
                         actual=actual,
+                        linked_actual=linked_actual,
                         forecast=projected,
                         is_income=ref > 0,
                     )

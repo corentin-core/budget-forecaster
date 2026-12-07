@@ -1493,8 +1493,14 @@ msgstr "Projection de fin de mois (réel + planifié restant)"
 msgid "Left before reaching the forecast (Forecast minus Actual)"
 msgstr "Ce qu'il reste avant d'atteindre la prévision (Prévision − Réel)"
 
-msgid "Share of the budget already used (Actual / Planned)"
-msgstr "Part du budget déjà consommée (Réel / Prévu)"
+msgid "Share of the planned amount already used (Of which planned / Planned)"
+msgstr "Part du prévu déjà consommée (Dont prévu / Prévu)"
+
+msgid "Of which planned"
+msgstr "Dont prévu"
+
+msgid "Part of the actual linked to a planned operation or a budget"
+msgstr "Part du réalisé liée à une opération prévue ou à un budget"
 
 
 msgid "What you can spend without your projected balance dropping below the safety threshold, over the whole forecast horizon."

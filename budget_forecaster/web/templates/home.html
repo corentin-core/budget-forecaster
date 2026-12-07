@@ -43,6 +43,7 @@
     {# The bar only draws the ratio; the two amounts behind it are worth reading. #}
     <p class="metric-sub">
       {{ _("Actual") }} {{ health.actual | abs | eur(currency) }} ·
+      {{ _("Of which planned") }} {{ health.linked_actual | abs | eur(currency) }} ·
       {{ _("Planned") }} {{ health.planned | abs | eur(currency) }}
     </p>
   {% endif %}

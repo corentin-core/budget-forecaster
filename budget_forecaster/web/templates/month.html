@@ -33,6 +33,7 @@
       <td class="num" data-label="{{ _('Planned') }}">—</td>
     {% endif %}
     {{ amount(row.actual, _("Actual")) }}
+    {{ amount(row.linked_actual, _("Of which planned")) }}
     {{ amount(row.forecast, _("Forecast")) }}
     {{ amount(row.remaining, _("Remaining")) }}
     <td class="bar-cell" data-label="{{ _('Consumption') }}">
@@ -40,7 +41,7 @@
     </td>
   </tr>
   <tr class="cat-detail-row" id="detail-{{ row.key }}" hidden>
-    <td colspan="6"><div class="detail-slot" tabindex="-1"></div></td>
+    <td colspan="7"><div class="detail-slot" tabindex="-1"></div></td>
   </tr>
 {% endmacro %}
 
@@ -78,9 +79,10 @@
      (_("Category"), _("Expense or income category"), false),
      (_("Planned"), _("Amount budgeted for this month"), true),
      (_("Actual"), _("Amount actually spent or received so far"), true),
+     (_("Of which planned"), _("Part of the actual linked to a planned operation or a budget"), true),
      (_("Forecast"), _("End-of-month projection (actual plus remaining planned)"), true),
      (_("Remaining"), _("Left before reaching the forecast (Forecast minus Actual)"), true),
-     (_("Consumption"), _("Share of the budget already used (Actual / Planned)"), true),
+     (_("Consumption"), _("Share of the planned amount already used (Of which planned / Planned)"), true),
    ] %}
 {% set sections = {
      "expenses": (_("Planned expenses"), _("Expense categories with a budget this month")),
@@ -89,7 +91,7 @@
    } %}
 {% macro section_row(section) %}
   <tr class="section-row">
-    <td colspan="6" data-tip="{{ section[1] }}">{{ section[0] }}</td>
+    <td colspan="7" data-tip="{{ section[1] }}">{{ section[0] }}</td>
   </tr>
 {% endmacro %}
 <section class="card">
@@ -118,6 +120,7 @@
         <td>{{ _("Total expenses") }}</td>
         {{ amount(view.exp_planned, _("Planned")) }}
         {{ amount(view.exp_actual, _("Actual")) }}
+        {{ amount(view.exp_linked_actual, _("Of which planned")) }}
         {{ amount(view.exp_forecast, _("Forecast")) }}
         {{ amount(view.exp_remaining, _("Remaining")) }}
         <td></td>
@@ -126,6 +129,7 @@
         <td>{{ _("Total income") }}</td>
         {{ amount(view.inc_planned, _("Planned")) }}
         {{ amount(view.inc_actual, _("Actual")) }}
+        {{ amount(view.inc_linked_actual, _("Of which planned")) }}
         {{ amount(view.inc_forecast, _("Forecast")) }}
         {{ amount(view.inc_remaining, _("Remaining")) }}
         <td></td>
@@ -134,6 +138,7 @@
         <td>{{ _("Net") }}</td>
         {{ amount(view.total_planned, _("Planned")) }}
         {{ amount(view.total_actual, _("Actual")) }}
+        {{ amount(view.total_linked_actual, _("Of which planned")) }}
         {{ amount(view.total_forecast, _("Forecast")) }}
         {{ amount(view.total_remaining, _("Remaining")) }}
         <td></td>
