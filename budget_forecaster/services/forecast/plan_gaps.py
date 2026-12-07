@@ -48,6 +48,8 @@ class GapItem(NamedTuple):
     latest_paid: float | None = None
     """What paid the latest occurrence of a planned operation, even one after
     the window: the amount to plan from now on."""
+    latest_paid_on: IterationDate | None = None
+    """The date of that latest paid occurrence."""
 
     @property
     def gaps(self) -> tuple[float, ...]:
@@ -217,23 +219,26 @@ def compute_plan_gaps(
     )
 
 
-def _with_latest(item: GapItem, latest: dict[int, float]) -> GapItem:
+def _with_latest(
+    item: GapItem, latest: dict[int, tuple[IterationDate, float]]
+) -> GapItem:
     """A planned operation paid at another amount, with its latest payment."""
     if item.cause is not GapCause.OTHER_AMOUNT or item.target is None:
         return item
-    if item.target.id is None:
+    if item.target.id is None or item.target.id not in latest:
         return item
-    return item._replace(latest_paid=latest.get(item.target.id))
+    paid_on, paid = latest[item.target.id]
+    return item._replace(latest_paid=paid, latest_paid_on=paid_on)
 
 
-def _latest_payments(paid: _Paid) -> dict[int, float]:
-    """What paid the latest paid occurrence of each planned operation."""
+def _latest_payments(paid: _Paid) -> dict[int, tuple[IterationDate, float]]:
+    """The latest paid occurrence of each planned operation, and what paid it."""
     latest: dict[int, IterationDate] = {}
     for op_id, iteration in paid:
         if iteration > latest.get(op_id, date.min):
             latest[op_id] = iteration
     return {
-        op_id: sum(float(op.amount) for op in paid[op_id, iteration])
+        op_id: (iteration, sum(float(op.amount) for op in paid[op_id, iteration]))
         for op_id, iteration in latest.items()
     }
 

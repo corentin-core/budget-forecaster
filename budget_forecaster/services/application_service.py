@@ -170,7 +170,8 @@ def _postponed_into_window(
     """Build the entries for iterations the user moved into the window.
 
     A link settles the iteration whatever the user decided, and a decision left
-    over from an earlier date range applies to no iteration at all.
+    over from an earlier date range applies to no iteration at all, nor does one
+    on an iteration since set to zero.
     """
     moved: list[UpcomingIteration] = []
     for resolution in resolutions:
@@ -179,7 +180,9 @@ def _postponed_into_window(
             continue
         if resolution.iteration_date in matched:
             continue
-        if not _has_iteration(op, resolution.iteration_date):
+        if not op.produces_iteration(resolution.iteration_date):
+            continue
+        if op.is_zero_iteration(resolution.iteration_date):
             continue
         moved.append(
             UpcomingIteration(
@@ -193,16 +196,6 @@ def _postponed_into_window(
             )
         )
     return tuple(moved)
-
-
-def _has_iteration(op: PlannedOperation, iteration_date: date) -> bool:
-    """Whether the operation's date range still produces that iteration."""
-    for date_range in op.date_range.iterate_over_date_ranges(from_date=iteration_date):
-        if date_range.start_date == iteration_date:
-            return True
-        if date_range.start_date > iteration_date:
-            return False
-    return False
 
 
 class OverdueIteration(NamedTuple):

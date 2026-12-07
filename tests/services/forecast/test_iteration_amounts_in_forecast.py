@@ -11,11 +11,17 @@ from budget_forecaster.core.date_range import (
     RecurringDateRange,
     RecurringDay,
 )
-from budget_forecaster.core.types import Category, IterationState, LinkType
+from budget_forecaster.core.types import (
+    Category,
+    IterationAction,
+    IterationState,
+    LinkType,
+)
 from budget_forecaster.domain.account.account import Account
 from budget_forecaster.domain.forecast.forecast import Forecast
 from budget_forecaster.domain.operation.budget import Budget
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
+from budget_forecaster.domain.operation.iteration_resolution import IterationResolution
 from budget_forecaster.domain.operation.operation_link import OperationLink
 from budget_forecaster.domain.operation.planned_operation import PlannedOperation
 from budget_forecaster.services.account.account_forecaster import AccountForecaster
@@ -219,3 +225,103 @@ class TestPlanGaps:
 
         assert [item for item in gaps.items if item.cause is GapCause.NOT_PAID] == []
         assert all(item.gaps == (0.0, 0.0) for item in gaps.items)
+
+
+class TestMonthEndAnchor:
+    """Advancing a recurrence anchored on the 31st keeps each iteration's amount."""
+
+    @staticmethod
+    def _salary() -> PlannedOperation:
+        return PlannedOperation(
+            record_id=3,
+            description="Salary",
+            amount=Amount(1000.0),
+            category=Category.SALARY,
+            date_range=RecurringDay(date(2025, 1, 31), relativedelta(months=1)),
+        )
+
+    def _balance_on_june_5(self, salary: PlannedOperation) -> float:
+        account = Account(
+            name="Main",
+            balance=0.0,
+            currency="EUR",
+            balance_date=date(2025, 4, 10),
+            operations=(),
+        )
+        links = tuple(
+            OperationLink(
+                operation_unique_id=day.month,
+                target_type=LinkType.PLANNED_OPERATION,
+                target_id=3,
+                iteration_date=day,
+            )
+            for day in (date(2025, 1, 31), date(2025, 2, 28), date(2025, 3, 31))
+        )
+        actualized = ForecastActualizer(account, links)(
+            Forecast(operations=(salary,), budgets=())
+        )
+        return AccountForecaster(account, actualized)(date(2025, 6, 5)).balance
+
+    def test_own_amount_after_the_anchor_drifts(self) -> None:
+        """April and May are paid by June 5, May at its own 2 000."""
+        salary = self._salary().with_iteration_amount(date(2025, 5, 31), Amount(2000.0))
+
+        assert self._balance_on_june_5(salary) == 1000.0 + 2000.0
+
+    def test_zero_iteration_after_the_anchor_drifts(self) -> None:
+        """With May off, only April is paid by June 5."""
+        salary = self._salary().with_iteration_amount(date(2025, 5, 31), Amount(0.0))
+
+        assert self._balance_on_june_5(salary) == 1000.0
+
+
+class TestPostponedZeroIteration:
+    """A postponement left on an iteration later set to zero brings nothing back."""
+
+    def test_not_listed(self) -> None:
+        """The postponed iteration was set to zero: nothing is expected on its new date."""
+        today = date.today()
+        missed = today - timedelta(days=10)
+        rent = _rent(missed).with_iteration_amount(missed, Amount(0.0))
+        postponement = IterationResolution(
+            planned_operation_id=1,
+            iteration_date=missed,
+            action=IterationAction.POSTPONE,
+            postponed_to=today + timedelta(days=3),
+        )
+
+        upcoming = get_upcoming_iterations(
+            (rent,), today, horizon_days=10, resolutions=(postponement,)
+        )
+
+        assert not upcoming
+
+
+class TestLatestPayment:
+    """The gaps card keeps the date of the latest paid occurrence."""
+
+    def test_latest_paid_on(self) -> None:
+        """March, paid 1 010 against 950, is the latest paid occurrence."""
+        paid = HistoricOperation(
+            unique_id=1,
+            description="RENT",
+            amount=Amount(-1010.0),
+            category=Category.RENT,
+            operation_date=date(2025, 3, 5),
+        )
+        link = OperationLink(
+            operation_unique_id=1,
+            target_type=LinkType.PLANNED_OPERATION,
+            target_id=1,
+            iteration_date=date(2025, 3, 5),
+        )
+
+        gaps = compute_plan_gaps(
+            (paid,),
+            Forecast(operations=(_rent(),), budgets=()),
+            (link,),
+            (date(2025, 3, 1),),
+        )
+
+        (item,) = (i for i in gaps.items if i.cause is GapCause.OTHER_AMOUNT)
+        assert (item.latest_paid, item.latest_paid_on) == (-1010.0, date(2025, 3, 5))

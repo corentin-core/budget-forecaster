@@ -449,6 +449,23 @@ class TestFixes:
             is None
         )
 
+    def test_latest_payment_at_its_own_amount_gets_no_fix(self) -> None:
+        """October was planned at 95, so paying 95 then is no new amount."""
+        assert (
+            _fix_of(
+                _item(
+                    GapCause.OTHER_AMOUNT,
+                    (-95.0, -95.0, -95.0, -95.0),
+                    target=_electricity().with_iteration_amount(
+                        date(2026, 10, 5), Amount(-95.0, "EUR")
+                    ),
+                    planned=(-85.0,) * 4,
+                    latest_paid=-95.0,
+                )._replace(latest_paid_on=date(2026, 10, 5))
+            )
+            is None
+        )
+
     def test_two_last_occurrences_unpaid_offers_to_end(self) -> None:
         """The edit page opens on its End button."""
         fix = _fix_of(

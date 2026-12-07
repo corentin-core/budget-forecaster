@@ -249,10 +249,15 @@ def _budget_fix(item: GapItem, budget: Budget, fix: _FixContext) -> GapFix | Non
 def _amount_fix(
     item: GapItem, planned_op: PlannedOperation, fix: _FixContext
 ) -> GapFix | None:
-    """Plan the amount the latest occurrence was paid."""
+    """Plan the amount the latest occurrence was paid, unless it was planned so."""
     if not item.latest_paid:
         return None
     amount = round(item.latest_paid, 2)
+    if (
+        item.latest_paid_on is not None
+        and round(planned_op.amount_of(item.latest_paid_on), 2) == amount
+    ):
+        return None
     label = _("Set the planned amount to {amount}").format(
         amount=format_eur_rounded(abs(amount), fix.currency)
     )

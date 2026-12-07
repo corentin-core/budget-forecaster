@@ -11,6 +11,7 @@ from budget_forecaster.core.date_range import (
     DateRange,
     RecurringDateRange,
     RecurringDay,
+    SingleDay,
 )
 from budget_forecaster.core.types import Category, LinkType
 from budget_forecaster.domain.account.account import Account
@@ -279,3 +280,39 @@ class TestLifecycle:
             repository.get_budget_by_id(groceries.id).iteration_amounts,
             repository.get_budget_by_id(new_budget.id).iteration_amounts,
         ) == ({MARCH: Amount(-350.0)}, {AUGUST: Amount(-400.0)})
+
+
+class TestEditsThatDropEveryAmount:
+    """Edits after which no stored amount can apply any more."""
+
+    def test_planned_operation_turned_one_off(
+        self,
+        use_case: ManageTargetsUseCase,
+        repository: SqliteRepository,
+        rent: PlannedOperation,
+    ) -> None:
+        """A one-off has its usual amount only, even on the date of an old amount."""
+        assert rent.id is not None
+        _set(use_case, rent, {MARCH: -1000.0})
+
+        use_case.update_planned_operation(
+            rent.replace(date_range=SingleDay(MARCH), iteration_amounts={})
+        )
+
+        assert repository.get_planned_operation_by_id(rent.id).iteration_amounts == {}
+
+    def test_budget_turned_income(
+        self,
+        use_case: ManageTargetsUseCase,
+        repository: SqliteRepository,
+        groceries: Budget,
+    ) -> None:
+        """An expense period cannot stay on a budget that became an income."""
+        assert groceries.id is not None
+        _set(use_case, groceries, {AUGUST: -400.0})
+
+        use_case.update_budget(
+            groceries.replace(amount=Amount(300.0), iteration_amounts={})
+        )
+
+        assert repository.get_budget_by_id(groceries.id).iteration_amounts == {}

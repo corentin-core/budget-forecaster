@@ -94,29 +94,39 @@ def best_score(
     target with no occurrence inside the window therefore scores 0, one-off or
     yearly alike, rather than on amount and category alone.
     """
-    return _best_occurrence(operation, target, window)[0]
+    return _best_occurrence(operation, target, window).score
+
+
+class _BestOccurrence(NamedTuple):
+    score: float
+    iteration_date: date | None
+    """None when no occurrence in the window is expected."""
+    nothing_expected: bool
+    """The window holds occurrences, all set to zero."""
 
 
 def _best_occurrence(
     operation: HistoricOperation, target: Target, window: timedelta
-) -> tuple[float, date | None]:
+) -> _BestOccurrence:
     """The best score within window and the occurrence reaching it.
 
     An occurrence set to zero is not expected, so it is never offered.
     """
     earliest = operation.operation_date - window
     latest = operation.operation_date + window
-    best: tuple[float, date | None] = (0.0, None)
+    best_score_so_far, best_date, saw_zero = 0.0, None, False
     for iteration in target.date_range.iterate_over_date_ranges(earliest):
         if iteration.start_date > latest:
             break
         if iteration.start_date < earliest:
             continue
         if target.is_zero_iteration(iteration.start_date):
+            saw_zero = True
             continue
-        if (score := _score(operation, target, iteration.start_date)) > best[0]:
-            best = (score, iteration.start_date)
-    return best
+        score = _score(operation, target, iteration.start_date)
+        if best_date is None or score > best_score_so_far:
+            best_score_so_far, best_date = score, iteration.start_date
+    return _BestOccurrence(best_score_so_far, best_date, saw_zero and best_date is None)
 
 
 class ScoredTarget(NamedTuple):
@@ -141,14 +151,18 @@ def rank_targets(
     for target in targets:
         if (target_id := target.id) is None:
             continue
-        score, iteration_date = _best_occurrence(operation, target, CANDIDATE_WINDOW)
+        best = _best_occurrence(operation, target, CANDIDATE_WINDOW)
         scored.append(
             ScoredTarget(
                 target=target,
                 target_id=target_id,
-                score=score,
-                amount_match=amount_match(
-                    operation, target, iteration_date=iteration_date
+                score=best.score,
+                amount_match=(
+                    AmountMatch.OFF
+                    if best.nothing_expected
+                    else amount_match(
+                        operation, target, iteration_date=best.iteration_date
+                    )
                 ),
             )
         )

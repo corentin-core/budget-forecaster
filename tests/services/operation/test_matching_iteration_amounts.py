@@ -120,3 +120,17 @@ class TestLinkCandidates:
         without_august = rank_targets(payment, (august_off,))[0].score
 
         assert without_august < with_august
+
+    def test_target_with_nothing_expected_has_no_amount_match(self) -> None:
+        """A yearly fee set to zero this year matches no amount near its date."""
+        yearly = PlannedOperation(
+            record_id=4,
+            description="Insurance",
+            amount=Amount(-950.0),
+            category=Category.RENT,
+            date_range=RecurringDay(date(2024, 8, 5), relativedelta(years=1)),
+        ).with_iteration_amount(date(2025, 8, 5), Amount(0.0))
+
+        ranked = rank_targets(_payment(date(2025, 8, 5), -950.0), (yearly,))
+
+        assert [scored.amount_match for scored in ranked] == [AmountMatch.OFF]

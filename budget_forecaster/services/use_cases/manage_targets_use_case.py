@@ -39,18 +39,13 @@ logger = logging.getLogger(__name__)
 _Target = TypeVar("_Target", PlannedOperation, Budget)
 
 
-def _produces_iteration(
-    target: PlannedOperation | Budget, iteration_date: date
-) -> bool:
-    """Whether the target's date range still yields that iteration."""
-    for date_range in target.date_range.iterate_over_date_ranges(
-        from_date=iteration_date
-    ):
-        if date_range.start_date == iteration_date:
-            return True
-        if date_range.start_date > iteration_date:
-            return False
-    return False
+def _allows(target: PlannedOperation | Budget, day: date, amount: Amount) -> bool:
+    """Whether the target, as it now stands, still allows that iteration amount."""
+    try:
+        target.with_iteration_amount(day, amount)
+    except ValueError:
+        return False
+    return True
 
 
 def _ended_on(target: _Target, end_date: date) -> _Target:
@@ -498,15 +493,17 @@ class ManageTargetsUseCase:
     def _drop_orphan_iteration_amounts(
         self, target_type: LinkType, target: _Target
     ) -> _Target:
-        """Forget the amounts of iterations the target no longer produces.
+        """Forget the amounts the edited target no longer allows.
 
-        Returns the target without them.
+        That is every amount of a target that became a one-off, the amounts of
+        iterations it no longer produces, and the budget amounts of the opposite
+        sign. Returns the target without them.
         """
         if target.id is None:
             return target
         kept = {}
         for iteration_date, amount in target.iteration_amounts.items():
-            if target.produces_iteration(iteration_date):
+            if _allows(target, iteration_date, amount):
                 kept[iteration_date] = amount
             else:
                 self._forecast_service.delete_iteration_amount(
@@ -543,7 +540,7 @@ class ManageTargetsUseCase:
         """Delete the links, manual ones included, to iterations the target no
         longer produces."""
         for link in self._operation_link_service.load_links_for_target(target):
-            if not _produces_iteration(target, link.iteration_date):
+            if not target.produces_iteration(link.iteration_date):
                 self._operation_link_service.delete_link(link.operation_unique_id)
 
     def _drop_orphan_resolutions(self, op: PlannedOperation) -> None:
@@ -559,7 +556,7 @@ class ManageTargetsUseCase:
         ) in self._iteration_resolution_service.get_resolutions_for_planned_operation(
             op.id
         ):
-            if not _produces_iteration(op, resolution.iteration_date):
+            if not op.produces_iteration(resolution.iteration_date):
                 self._iteration_resolution_service.restore(
                     op.id, resolution.iteration_date
                 )
