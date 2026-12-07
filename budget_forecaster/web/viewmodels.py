@@ -5,6 +5,7 @@ health from the same database.
 """
 
 from datetime import date, datetime, timedelta
+from itertools import islice
 from typing import Final, NamedTuple
 
 import pandas as pd
@@ -245,6 +246,7 @@ class TargetFormView(NamedTuple):
     end_date: str
     can_split: bool
     can_end: bool  # a running recurrence that the End button stops today
+    has_occurrences: bool  # several occurrences, each of which can take an amount
     keywords: str
     approx_days: str
     approx_ratio: str
@@ -315,6 +317,7 @@ def build_target_form(
             end_date="",
             can_split=False,
             can_end=False,
+            has_occurrences=False,
             keywords="",
             approx_days="5",
             approx_ratio="0.05",
@@ -355,6 +358,11 @@ def build_target_form(
         end_date=_end_date_field(target.date_range),
         can_split=not is_new and recurring,
         can_end=not is_new and can_end_today(target, date.today()),
+        # A one-off is stored as a recurrence ending on its start: one occurrence.
+        has_occurrences=(
+            recurring
+            and len(list(islice(target.date_range.iterate_over_date_ranges(), 2))) > 1
+        ),
         keywords=keywords,
         approx_days=approx_days,
         approx_ratio=approx_ratio,
@@ -438,6 +446,7 @@ def build_planned_form_from_operation(operation: HistoricOperation) -> TargetFor
         end_date="",
         can_split=False,
         can_end=False,
+        has_occurrences=False,
         keywords=name,
         approx_days="5",
         approx_ratio="0.05",
@@ -524,6 +533,7 @@ def target_form_from_submitted(
         end_date=get("end_date", ""),
         can_split=False,
         can_end=False,
+        has_occurrences=False,
         keywords=get("keywords", ""),
         approx_days=get("approx_days", "5"),
         approx_ratio=get("approx_ratio", "0.05"),

@@ -49,12 +49,12 @@
   </form>
   {% else %}
   {% set can_link = form.is_planned and (occ.days_late is not none or occ.state.value == "not_linked") %}
-  {% if can_link or form.recurring %}
+  {% if can_link or form.has_occurrences %}
   <div class="occ-actions">
     {% if can_link %}
     <a class="btn small" href="/overdue/{{ form.target_id }}/{{ occ.start }}/link?return_to={{ back }}">{{ _("Link…") }}</a>
     {% endif %}
-    {% if form.recurring %}
+    {% if form.has_occurrences %}
     <button type="button" class="btn small" hx-get="{{ row_url }}/amount{{ row_query }}"
             hx-target="#{{ row_id }}" hx-swap="outerHTML">{{ icon("edit") }}{{ _("Amount…") }}</button>
     {% if changed %}

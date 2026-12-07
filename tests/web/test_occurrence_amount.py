@@ -81,6 +81,21 @@ class TestPage:
         html = client.get(f"/targets/budget/{found.group(1)}/history").text
         assert "Montant…" not in html
 
+    def test_recurrence_of_one_occurrence_has_no_amount_action(
+        self, client: TestClient
+    ) -> None:
+        """A one-off stored as a recurrence ending on its start has one occurrence."""
+        page = client.get("/targets?view=planned&submitted=1").text
+        found = re.search(
+            r"/targets/planned/(\d+)\?return_to[^>]*>\s*Apartment security deposit",
+            page,
+        )
+        assert found, "the demo should have a one-off planned operation"
+
+        html = client.get(f"/targets/planned/{found.group(1)}/history").text
+        assert 'id="occ-' in html
+        assert "Montant…" not in html
+
     def test_accueil_links_to_the_occurrence(self, client: TestClient) -> None:
         """An upcoming payment on Accueil opens its row on the occurrences page."""
         home = client.get("/").text
