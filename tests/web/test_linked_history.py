@@ -26,8 +26,10 @@ from budget_forecaster.web.formatting import format_eur
 from budget_forecaster.web.linked_history import (
     HISTORY_STEP_MONTHS,
     MAX_HISTORY_MONTHS,
+    UPCOMING_COUNT,
     OccurrenceState,
     build_linked_history,
+    build_upcoming_occurrences,
 )
 
 _BALANCE_DATE = date(2026, 9, 20)
@@ -118,7 +120,7 @@ class TestPlannedOperation:
     """One row per occurrence, most recent first."""
 
     def test_states_of_the_occurrences(self) -> None:
-        """Paid, late on the Accueil card, decided, and the next one ahead."""
+        """Paid, late on the Accueil card, and decided; the next one is upcoming."""
         app = _FakeApp(
             operations=(_operation(10, date(2026, 9, 4), -800.0),),
             links=(_link(10, LinkType.PLANNED_OPERATION, date(2026, 9, 5)),),
@@ -141,30 +143,43 @@ class TestPlannedOperation:
 
         rows = [(o.start, o.state, o.days_late) for o in history.occurrences]
         assert rows == [
-            (date(2026, 10, 5), OccurrenceState.UPCOMING, None),
             (date(2026, 9, 5), OccurrenceState.LINKED, None),
             (date(2026, 8, 5), OccurrenceState.NOT_LINKED, 46),
             (date(2026, 7, 5), OccurrenceState.POSTPONED, None),
             (date(2026, 6, 5), OccurrenceState.SKIPPED, None),
         ]
-        paid = history.occurrences[1]
+        paid = history.occurrences[0]
         assert [op.operation_id for op in paid.operations] == [10]
         assert paid.total == -800.0
-        assert history.occurrences[3].postponed_to == date(2026, 7, 20)
+        assert history.occurrences[2].postponed_to == date(2026, 7, 20)
 
-    def test_operation_paid_ahead_shows_the_next_occurrence_too(self) -> None:
-        """An occurrence paid before it is due does not hide the one after it."""
+    def test_operation_paid_ahead_stays_with_its_payment(self) -> None:
+        """An occurrence paid before it is due is past; the one after it is next."""
         app = _FakeApp(
             operations=(_operation(10, date(2026, 9, 30), -800.0),),
             links=(_link(10, LinkType.PLANNED_OPERATION, date(2026, 10, 5)),),
         )
         history = build_linked_history(app, _rent(), 1)  # type: ignore[arg-type]
+        upcoming = build_upcoming_occurrences(app, _rent())  # type: ignore[arg-type]
 
         assert [(o.start, o.state) for o in history.occurrences] == [
-            (date(2026, 11, 5), OccurrenceState.UPCOMING),
             (date(2026, 10, 5), OccurrenceState.LINKED),
             (date(2026, 9, 5), OccurrenceState.NOT_LINKED),
         ]
+        assert upcoming[0].start == date(2026, 11, 5)
+
+    def test_zero_occurrence_is_listed(self) -> None:
+        """An occurrence set to zero stays on the page, so it can be restored."""
+        rent = _rent().with_iteration_amount(date(2026, 8, 5), Amount(0.0, "EUR"))
+        app = _FakeApp(operations=(), links=())
+        history = build_linked_history(app, rent, 2)  # type: ignore[arg-type]
+
+        august = next(o for o in history.occurrences if o.start == date(2026, 8, 5))
+        assert (august.state, august.planned, august.usual) == (
+            OccurrenceState.NOTHING,
+            0.0,
+            -800.0,
+        )
 
     def test_link_to_an_occurrence_the_target_no_longer_has(self) -> None:
         """A link kept after the dates changed still shows its operation."""
@@ -217,6 +232,46 @@ class TestPlannedOperation:
 
         assert history.months == MAX_HISTORY_MONTHS
         assert history.more_months is None
+
+
+class TestUpcoming:
+    """The next occurrences or periods after the balance date, soonest first."""
+
+    def test_next_occurrences_with_their_amount(self) -> None:
+        """Twelve occurrences, each with its own amount when it has one."""
+        rent = _rent().with_iteration_amount(date(2026, 12, 5), Amount(0.0, "EUR"))
+        app = _FakeApp(operations=(), links=())
+        upcoming = build_upcoming_occurrences(app, rent)  # type: ignore[arg-type]
+
+        assert len(upcoming) == UPCOMING_COUNT
+        assert upcoming[0].start == date(2026, 10, 5)
+        assert upcoming[-1].start == date(2027, 9, 5)
+        assert {o.state for o in upcoming} == {OccurrenceState.UPCOMING}
+        assert [o.planned for o in upcoming[:4]] == [-800.0, -800.0, 0.0, -800.0]
+
+    def test_ended_target_has_fewer(self) -> None:
+        """A target that ends stops the list at its last occurrence."""
+        app = _FakeApp(operations=(), links=())
+        upcoming = build_upcoming_occurrences(
+            app, _rent(until=date(2026, 12, 31))  # type: ignore[arg-type]
+        )
+
+        assert [o.start for o in upcoming] == [
+            date(2026, 10, 5),
+            date(2026, 11, 5),
+            date(2026, 12, 5),
+        ]
+
+    def test_budget_periods_after_the_running_one(self) -> None:
+        """The running period stays in the history; the next ones follow."""
+        app = _FakeApp(operations=(), links=())
+        upcoming = build_upcoming_occurrences(
+            app, _groceries()  # type: ignore[arg-type]
+        )
+
+        assert upcoming[0].label == "October 2026"
+        assert upcoming[0].end == date(2026, 10, 31)
+        assert len(upcoming) == UPCOMING_COUNT
 
 
 class TestBudget:

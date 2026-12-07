@@ -1,0 +1,119 @@
+{# One occurrence of a planned operation, or one period of a budget, upcoming or past.
+   amount_value set: the row holds the form that sets the occurrence's amount. #}
+{% from "macros/icons.html" import icon with context %}
+{% set here = '/targets/' ~ form.kind ~ '/' ~ form.target_id ~ '/history?months=' ~ months ~ '&return_to=' ~ (return_to | urlencode) %}
+{% set back = here | urlencode %}
+{% set row_id = 'occ-' ~ occ.start.isoformat() %}
+{% set row_url = '/targets/' ~ form.kind ~ '/' ~ form.target_id ~ '/occurrences/' ~ occ.start.isoformat() %}
+{% set row_query = '?' ~ ({'months': months, 'return_to': return_to} | urlencode) %}
+{% set is_upcoming = occ.state.value == "upcoming" %}
+{% set changed = (occ.planned | round(2)) != (occ.usual | round(2)) %}
+{% set nothing = (occ.planned | round(2)) == 0 %}
+{% set nothing_label = _("Nothing this month") if form.monthly else _("Nothing planned") %}
+{% set editing = amount_value is defined and amount_value is not none %}
+{% macro operation_lines() %}
+  {% for op in occ.operations %}
+  <a class="linked-op row-hover" href="/operations/{{ op.operation_id }}?return_to={{ back }}">
+    <span class="date">{{ op.operation_date | frdate }}</span>
+    <span class="desc">{{ op.description }}</span>
+    <span class="num {{ 'positive' if op.amount > 0 else 'negative' }}">{{ op.amount | signed_eur(currency) }}</span>
+  </a>
+  {% endfor %}
+{% endmacro %}
+{% macro usual_line(amount_shown, period=false) %}
+  {% if changed %}
+  <div class="occ-usual">
+    {%- if period -%}
+      {{ _("instead of {usual}").format(usual=occ.usual | abs | eur0(currency)) }}
+    {%- elif amount_shown -%}
+      {{ _("instead of {usual}").format(usual=occ.usual | signed_eur(currency)) }}
+    {%- else -%}
+      {{ _("{amount} instead of {usual}").format(amount=occ.planned | signed_eur(currency), usual=occ.usual | signed_eur(currency)) }}
+    {%- endif -%}
+  </div>
+  {% endif %}
+{% endmacro %}
+{% macro actions() %}
+  {% if editing %}
+  <form class="occ-amount-form" hx-post="{{ row_url }}/amount{{ row_query }}"
+        hx-target="#{{ row_id }}" hx-swap="outerHTML">
+    {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+    <label class="field">
+      <span>{{ _("Amount on {date}").format(date=occ.label) if form.is_planned else _("Amount for {period}").format(period=occ.label) }}</span>
+      <input type="text" name="amount" inputmode="decimal" value="{{ amount_value }}" autofocus />
+    </label>
+    <div class="occ-answers">
+      <button type="button" class="btn" hx-get="{{ row_url }}{{ row_query }}"
+              hx-target="#{{ row_id }}" hx-swap="outerHTML">{{ _("Cancel") }}</button>
+      <button type="submit" class="btn primary">{{ _("Save") }}</button>
+    </div>
+  </form>
+  {% else %}
+  {% set can_link = form.is_planned and (occ.days_late is not none or occ.state.value == "not_linked") %}
+  {% if can_link or form.has_occurrences or changed %}
+  <div class="occ-actions">
+    {% if can_link %}
+    <a class="btn small" href="/overdue/{{ form.target_id }}/{{ occ.start }}/link?return_to={{ back }}">{{ _("Link…") }}</a>
+    {% endif %}
+    {% if form.has_occurrences %}
+    <button type="button" class="btn small" hx-get="{{ row_url }}/amount{{ row_query }}"
+            hx-target="#{{ row_id }}" hx-swap="outerHTML">{{ icon("edit") }}{{ _("Amount…") }}</button>
+    {% endif %}
+    {% if changed %}
+    <button type="button" class="btn small" hx-post="{{ row_url }}/amount{{ row_query }}"
+            hx-vals='{{ {"amount": occ.usual | string} | tojson }}'
+            hx-target="#{{ row_id }}" hx-swap="outerHTML">{{ _("Restore") }}</button>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
+{% endmacro %}
+<li id="{{ row_id }}">
+  {% if form.is_planned or is_upcoming %}
+  {% set amount_shown = is_upcoming or occ.state.value == "nothing" %}
+  <div class="linked-head">
+    <span class="linked-when">{{ occ.label }}</span>
+    <span class="linked-state {{ occ.state.value }}{{ ' late' if occ.days_late is not none }}{{ ' overridden' if changed and amount_shown }}">
+      {%- if amount_shown -%}
+        {{ nothing_label if nothing else occ.planned | signed_eur(currency) }}
+      {%- elif occ.days_late -%}
+        {{ _("{n} d late").format(n=occ.days_late) }}
+      {%- elif occ.state.value == "linked" -%}
+        {%- if (occ.total | round(2)) == (occ.planned | round(2)) -%}
+          {{ _("as planned") }}
+        {%- else -%}
+          {#- A refund on an expense keeps its sign, so it does not read as a payment. -#}
+          {%- set paid = occ.total | abs | eur(currency) if (occ.total > 0) == (occ.planned > 0) else occ.total | signed_eur(currency) -%}
+          {{ _("{paid} for {planned} planned").format(paid=paid, planned=occ.planned | abs | eur(currency)) }}
+        {%- endif -%}
+      {%- elif occ.state.value == "not_linked" -%}
+        {{ _("Not linked") }}
+      {%- elif occ.state.value == "postponed" -%}
+        {{ _("postponed to {date}").format(date=occ.postponed_to | frdate) }}
+      {%- elif occ.state.value == "skipped" -%}
+        {{ _("forgotten") }}
+      {%- endif -%}
+    </span>
+  </div>
+  {{ usual_line(amount_shown) }}
+  {{ operation_lines() }}
+  {{ actions() }}
+  {% else %}
+  {# A budget period holds many operations: only the running one is open. #}
+  <details class="linked-period" {{ 'open' if period_open or occ.state.value == 'in_progress' }}>
+    <summary class="linked-head">
+      <span class="linked-when">{{ occ.label }}</span>
+      <span class="linked-state{{ ' overridden' if changed }}">
+        {% if nothing %}{{ nothing_label }}{% else %}{{ _("{spent} of {planned}").format(spent=occ.consumed | eur0(currency), planned=occ.planned | abs | eur0(currency)) }}{% endif %}
+        · {{ _("{} operation(s)").format(occ.operations | length) }}
+      </span>
+    </summary>
+    {{ usual_line(true, period=true) }}
+    {{ operation_lines() }}
+    {% if occ.end %}
+    <a class="btn small" href="/operations?{{ {'category': form.category_value, 'date_from': occ.start.isoformat(), 'date_to': occ.end.isoformat(), 'unlinked': 'true', 'return_to': here} | urlencode }}">{{ _("Find unlinked operations") }}</a>
+    {% endif %}
+    {{ actions() }}
+  </details>
+  {% endif %}
+</li>

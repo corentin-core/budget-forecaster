@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "macros/icons.html" import icon, back with context %}
 {% set label = _("planned operation") if form.is_planned else _("budget") %}
-{% block title %}{{ form.description }} — {{ _("History") }}{% endblock %}
+{% block title %}{{ form.description }} — {{ _("Occurrences") }}{% endblock %}
 
 {% block content %}
 <section class="card history-head">
