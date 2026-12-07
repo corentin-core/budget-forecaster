@@ -597,9 +597,6 @@ msgstr "Modifications enregistrées"
 # Modal - Split operation
 # ============================================================
 
-msgid "History"
-msgstr "Historique"
-
 msgid "Plan"
 msgstr "Prévoir"
 
@@ -2200,9 +2197,6 @@ msgstr "Terminer aujourd'hui ? La période en cours sort aussi de la prévision.
 # Target edit: linked operations
 # ============================================================
 
-msgid "Linked operations"
-msgstr "Opérations rattachées"
-
 msgid "{spent} of {planned}"
 msgstr "{spent} sur {planned}"
 
@@ -2335,3 +2329,43 @@ msgstr "Ajuster…"
 
 msgid "Create a monthly budget of {amount}"
 msgstr "Créer un budget mensuel de {amount}"
+
+# ============================================================
+# Occurrences page - amount of one occurrence
+# ============================================================
+
+msgid "Occurrences"
+msgstr "Occurrences"
+
+msgid "Past"
+msgstr "Passées"
+
+msgid "Nothing this month"
+msgstr "Rien ce mois-ci"
+
+msgid "Nothing planned"
+msgstr "Rien de prévu"
+
+msgid "instead of {usual}"
+msgstr "au lieu de {usual}"
+
+msgid "{amount} instead of {usual}"
+msgstr "{amount} au lieu de {usual}"
+
+msgid "Amount…"
+msgstr "Montant…"
+
+msgid "Amount on {date}"
+msgstr "Montant du {date}"
+
+msgid "Amount for {period}"
+msgstr "Montant pour {period}"
+
+msgid "Restore"
+msgstr "Rétablir"
+
+msgid "This occurrence cannot take this amount"
+msgstr "Cette échéance n'accepte pas ce montant"
+
+msgid "A period keeps the sign of the budget"
+msgstr "Une période garde le signe du budget"

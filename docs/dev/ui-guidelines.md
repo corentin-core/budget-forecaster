@@ -15,7 +15,7 @@ The sizes, colours and spacing come from the tokens at the top of `app.css`.
 | Control        | Markup                          | When it fits                                      | Examples                                      |
 | -------------- | ------------------------------- | ------------------------------------------------- | --------------------------------------------- |
 | Tool           | `.btn.tool` in a `.toolbar`     | Several actions on one object                     | Supprimer, Scinder, Lier…                     |
-| Button         | `.btn`, icon left of the label  | One action, next to what it acts on               | Modifier on Historique, Synchroniser          |
+| Button         | `.btn`, icon left of the label  | One action, next to what it acts on               | Modifier on Occurrences, Synchroniser         |
 | Primary button | `.btn.primary`                  | The submit of a form, or the answer to a question | Confirmer, Importer, Scinder under its fields |
 | Danger         | `.danger` on a tool or a button | An action that deletes or drops something         | Supprimer, Oublier, Délier                    |
 | Action link    | `.action-link`                  | An action written as words in a sentence          | "Lier à « Loyer »"                            |
@@ -38,7 +38,7 @@ and the text of every value starts at the same left edge as the text inside the 
 ## Toolbars
 
 A toolbar holds the actions on one object, as the last thing on its card. For example,
-the edit page of a budget ends on Supprimer, Terminer, Scinder, Historique and
+the edit page of a budget ends on Supprimer, Terminer, Scinder, Occurrences and
 Enregistrer.
 
 - **Put the destructive action first and the expected one last.** Supprimer sits at the
@@ -82,7 +82,7 @@ downloading a backup: the icon stands alone and carries an `aria-label`.
 | `end`      | Terminer     |
 | `filter`   | Filtrer      |
 | `forget`   | Oublier      |
-| `history`  | Historique   |
+| `history`  | Occurrences  |
 | `import`   | Importer     |
 | `link`     | Lier         |
 | `plan`     | Prévoir      |

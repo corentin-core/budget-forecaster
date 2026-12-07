@@ -1,12 +1,14 @@
 """The operations counted by a budget or a planned operation, period by period.
 
 A planned operation shows one row per occurrence, a budget one row per period,
-most recent first, over a window of months ending at the balance date.
+most recent first, over a window of months ending at the balance date. The next
+occurrences or periods after the balance date come apart, soonest first.
 """
 
 from collections import defaultdict
 from datetime import date
 from enum import StrEnum
+from itertools import islice
 from typing import NamedTuple
 
 from dateutil.relativedelta import relativedelta
@@ -27,6 +29,7 @@ from budget_forecaster.web.formatting import format_date, format_month
 HISTORY_STEP_MONTHS = 6
 # Ten years, so a hand-typed URL cannot ask for an endless walk.
 MAX_HISTORY_MONTHS = 120
+UPCOMING_COUNT = 12
 
 
 class OccurrenceState(StrEnum):
@@ -38,6 +41,7 @@ class OccurrenceState(StrEnum):
     IN_PROGRESS = "in_progress"
     POSTPONED = "postponed"
     SKIPPED = "skipped"
+    NOTHING = "nothing"  # set to zero, and nothing paid it
 
 
 class LinkedOperation(NamedTuple):
@@ -58,6 +62,7 @@ class Occurrence(NamedTuple):
     operations: tuple[LinkedOperation, ...]
     total: float
     planned: float
+    usual: float  # the target's amount, which planned replaces when they differ
     consumed: float  # what went the budget's way, never negative
     postponed_to: date | None
     days_late: int | None  # set while the Accueil card still lists it
@@ -117,7 +122,7 @@ def _occurrence(  # pylint: disable=too-many-arguments
     label: str,
     state: OccurrenceState,
     operations: list[LinkedOperation],
-    planned: float,
+    target: PlannedOperation | Budget,
     *,
     postponed_to: date | None = None,
     days_late: int | None = None,
@@ -129,7 +134,8 @@ def _occurrence(  # pylint: disable=too-many-arguments
         state=state,
         operations=tuple(operations),
         total=(total := sum(op.amount for op in operations)),
-        planned=planned,
+        planned=(planned := target.amount_of(start)),
+        usual=target.amount,
         consumed=max(0.0, total if planned > 0 else -total),
         postponed_to=postponed_to,
         days_late=days_late,
@@ -138,10 +144,14 @@ def _occurrence(  # pylint: disable=too-many-arguments
 
 
 def _past_state(
-    operations: list[LinkedOperation], decision: IterationResolution | None
+    operations: list[LinkedOperation],
+    decision: IterationResolution | None,
+    is_zero: bool,
 ) -> OccurrenceState:
     if operations:
         return OccurrenceState.LINKED
+    if is_zero:
+        return OccurrenceState.NOTHING
     if decision is None:
         return OccurrenceState.NOT_LINKED
     if decision.action is IterationAction.POSTPONE:
@@ -170,23 +180,17 @@ def _planned_occurrences(
         if (day := occurrence.start_date) < since:
             continue
         operations = linked.pop(day, [])
-        # An occurrence set to zero is not expected: only its operations show it.
-        if not operations and planned.is_zero_iteration(day):
-            continue
-        amount = planned.amount_of(day)
+        # The next unpaid occurrence opens the upcoming ones, listed apart.
         if day > balance_date and not operations:
-            rows.append(
-                _occurrence(day, format_date(day), OccurrenceState.UPCOMING, [], amount)
-            )
             break
         decision = decisions.get(day)
         rows.append(
             _occurrence(
                 day,
                 format_date(day),
-                _past_state(operations, decision),
+                _past_state(operations, decision, planned.is_zero_iteration(day)),
                 operations,
-                amount,
+                planned,
                 postponed_to=decision.postponed_to if decision else None,
                 days_late=overdue.get(day),
             )
@@ -198,7 +202,7 @@ def _planned_occurrences(
             format_date(day),
             OccurrenceState.LINKED,
             operations,
-            planned.amount_of(day),
+            planned,
         )
         for day, operations in linked.items()
         if day >= since
@@ -230,7 +234,7 @@ def _budget_periods(
                 _period_label(period),
                 state,
                 operations,
-                budget.amount_of(period.start_date),
+                budget,
                 end=period.last_date,
             )
         )
@@ -241,7 +245,7 @@ def _budget_periods(
             format_date(day),
             OccurrenceState.LINKED,
             operations,
-            budget.amount_of(day),
+            budget,
         )
         for day, operations in linked.items()
         if day >= since
@@ -277,3 +281,45 @@ def build_linked_history(
         months=months,
         more_months=months + HISTORY_STEP_MONTHS if has_older else None,
     )
+
+
+def build_upcoming_occurrences(
+    app: ApplicationService, target: PlannedOperation | Budget
+) -> tuple[Occurrence, ...]:
+    """Return the next occurrences or periods after the balance date, soonest first.
+
+    An occurrence already paid ahead stays in the history, with its operations.
+
+    Args:
+        app: The application service.
+        target: A stored planned operation or budget.
+
+    Returns:
+        At most UPCOMING_COUNT occurrences or periods, fewer if the target ends.
+    """
+    balance_date = app.balance_date
+    linked = _linked_by_iteration(app, target)
+    is_budget = isinstance(target, Budget)
+    upcoming = (
+        _occurrence(
+            period.start_date,
+            _period_label(period) if is_budget else format_date(period.start_date),
+            OccurrenceState.UPCOMING,
+            [],
+            target,
+            end=period.last_date if is_budget else None,
+        )
+        for period in target.date_range.iterate_over_date_ranges(from_date=balance_date)
+        if period.start_date > balance_date and period.start_date not in linked
+    )
+    return tuple(islice(upcoming, UPCOMING_COUNT))
+
+
+def find_occurrence(
+    app: ApplicationService, target: PlannedOperation | Budget, start: date
+) -> Occurrence | None:
+    """Return the occurrence or period starting on start, upcoming or past."""
+    rows = build_upcoming_occurrences(app, target) + (
+        build_linked_history(app, target, MAX_HISTORY_MONTHS).occurrences
+    )
+    return next((row for row in rows if row.start == start), None)

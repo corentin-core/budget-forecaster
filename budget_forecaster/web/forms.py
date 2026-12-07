@@ -6,6 +6,7 @@ duration. Every parse failure raises FormError with a translated, user-facing
 message.
 """
 
+import math
 from collections.abc import Mapping
 from datetime import date, datetime, timedelta
 from typing import NamedTuple
@@ -38,11 +39,26 @@ def form_to_dict(form: Mapping[str, object]) -> dict[str, str]:
     return {key: value for key, value in form.items() if isinstance(value, str)}
 
 
-def _amount(form: Form, currency: str) -> Amount:
+def parse_amount(raw: str, currency: str) -> Amount:
+    """Read an amount typed the French way, such as "1 000,50" or "-950".
+
+    Raises:
+        FormError: If the text is not a finite number.
+    """
+    text = raw.replace(currency, "").replace("€", "")
+    for space in (" ", "\u00a0", "\u202f"):
+        text = text.replace(space, "")
     try:
-        return Amount(float(form.get("amount", "").strip()), currency)
+        value = float(text.replace(",", "."))
     except ValueError as exc:
         raise FormError(_("Amount must be a number")) from exc
+    if not math.isfinite(value):
+        raise FormError(_("Amount must be a number"))
+    return Amount(value, currency)
+
+
+def _amount(form: Form, currency: str) -> Amount:
+    return parse_amount(form.get("amount", ""), currency)
 
 
 def _category(form: Form) -> Category:
