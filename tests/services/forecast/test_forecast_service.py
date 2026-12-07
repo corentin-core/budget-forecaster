@@ -520,11 +520,12 @@ class TestGetMonthlySummary:
             [
                 (month, "TotalPlanned"),
                 (month, "Actual"),
+                (month, "LinkedActual"),
                 (month, "Forecast"),
             ]
         )
         df = pd.DataFrame(
-            [[-150, -100, -120], [-250, -200, -220]],
+            [[-150, -100, -80, -120], [-250, -200, -200, -220]],
             index=["groceries", "entertainment"],
             columns=columns,
         )
@@ -546,6 +547,7 @@ class TestGetMonthlySummary:
             for cat_budget in summary["categories"].values():
                 assert "planned" in cat_budget
                 assert "actual" in cat_budget
+                assert "linked_actual" in cat_budget
                 assert "forecast" in cat_budget
                 assert "is_income" in cat_budget
 
@@ -596,7 +598,11 @@ class TestTypedDicts:
     def test_category_budget_structure(self) -> None:
         """CategoryBudget has correct structure."""
         budget = CategoryBudget(
-            planned=150.0, actual=100.0, forecast=120.0, is_income=False
+            planned=150.0,
+            actual=100.0,
+            linked_actual=80.0,
+            forecast=120.0,
+            is_income=False,
         )
         assert budget["planned"] == 150.0
         assert budget["actual"] == 100.0
@@ -609,7 +615,11 @@ class TestTypedDicts:
         month = pd.Timestamp("2025-01-01")
         categories = {
             "groceries": CategoryBudget(
-                planned=150.0, actual=100.0, forecast=120.0, is_income=False
+                planned=150.0,
+                actual=100.0,
+                linked_actual=80.0,
+                forecast=120.0,
+                is_income=False,
             )
         }
         summary = MonthlySummary(month=month, categories=categories)

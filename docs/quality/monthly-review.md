@@ -95,6 +95,16 @@
 > **Then** the Forecast shows 150 EUR (50 EUR actual plus 100 EUR unrealized from the
 > budget), because unlinked spending is added on top of the planned amount
 
+## Unplanned Spending Leaves the Consumption Bar
+
+> **Given** a 21 EUR Spotify planned operation not paid yet, and an 18 EUR concert
+> ticket in the same category linked to nothing
+>
+> **When** the user views that month in the monthly review
+>
+> **Then** Actual shows 18 EUR, Of which planned shows 0 EUR, Forecast shows 39 EUR, and
+> the consumption bar shows 0%
+
 ## Consumption Bar Over 100%
 
 > **Given** a monthly entertainment budget of 120 EUR and actual spending of 150 EUR

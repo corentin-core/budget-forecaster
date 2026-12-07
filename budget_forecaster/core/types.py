@@ -172,6 +172,9 @@ class BudgetColumn(enum.StrEnum):
     ACTUAL = "Actual"
     """Realized operations amount (link-aware attribution)."""
 
+    LINKED_ACTUAL = "LinkedActual"
+    """Part of Actual from operations linked to a planned operation or a budget."""
+
     FORECAST = "Forecast"
     """Expected end-of-month total: Actual + not-yet-realized planned."""
 

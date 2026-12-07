@@ -39,6 +39,7 @@ class TestPages:
         response = client.get(f"/month/{month:%Y-%m}")
         assert response.status_code == 200
         assert str(month.year) in response.text
+        assert "Dont prévu" in response.text
 
     def test_month_redirects_bad_segment(self, client: TestClient) -> None:
         """An unparseable month segment redirects back to /month."""

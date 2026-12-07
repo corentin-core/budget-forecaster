@@ -221,7 +221,7 @@ class AccountAnalyzer:
 
         Produces a MultiIndex DataFrame with columns (month, column_name) where
         column_name is a BudgetColumn value: TotalPlanned, PlannedFromOps,
-        PlannedFromBudgets, Actual, Forecast.
+        PlannedFromBudgets, Actual, LinkedActual, Forecast.
         """
         budget_data: _BudgetData = {}
         months = pd.date_range(
@@ -284,16 +284,15 @@ class AccountAnalyzer:
         end_date: date,
         op_to_linked_month: dict[OperationId, date],
     ) -> None:
-        """Fill the Actual column with link-aware attribution."""
+        """Fill the Actual and LinkedActual columns with link-aware attribution."""
         for operation in self._account.operations:
             if (
                 operation.operation_date < start_date
                 or operation.operation_date > end_date
             ):
                 continue
-            month = op_to_linked_month.get(
-                operation.unique_id, operation.operation_date.replace(day=1)
-            )
+            linked = op_to_linked_month.get(operation.unique_id)
+            month = linked or operation.operation_date.replace(day=1)
             _increment(
                 budget_data,
                 operation.category,
@@ -301,6 +300,14 @@ class AccountAnalyzer:
                 BudgetColumn.ACTUAL,
                 operation.amount,
             )
+            if linked is not None:
+                _increment(
+                    budget_data,
+                    operation.category,
+                    month,
+                    BudgetColumn.LINKED_ACTUAL,
+                    operation.amount,
+                )
 
     def _fill_planned_operations(
         self, budget_data: _BudgetData, months: pd.DatetimeIndex
@@ -479,6 +486,7 @@ class AccountAnalyzer:
             BudgetColumn.PLANNED_FROM_OPS,
             BudgetColumn.PLANNED_FROM_BUDGETS,
             BudgetColumn.ACTUAL,
+            BudgetColumn.LINKED_ACTUAL,
             BudgetColumn.FORECAST,
         ]
 
