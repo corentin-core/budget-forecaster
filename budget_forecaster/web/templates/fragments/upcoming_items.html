@@ -1,11 +1,13 @@
 {% for item in upcoming %}
-  {%- set target = ('/targets/planned/' ~ item.planned_operation_id ~ '?return_to=/')
+  {#- A postponed payment keeps the row of the occurrence it comes from. -#}
+  {%- set target = ('/targets/planned/' ~ item.planned_operation_id ~ '/history?return_to=/#occ-'
+                    ~ (item.postponed_from or item.iteration_date).isoformat())
                    if item.planned_operation_id else none %}
   <li {% if target %}class="row-hover" data-href="{{ target }}"{% endif %}>
     <span class="up-date">{{ item.iteration_date | frdate }}</span>
     <span class="up-desc">
       {%- if item.planned_operation_id %}
-      <a href="/targets/planned/{{ item.planned_operation_id }}?return_to=/">{{ item.description }}</a>
+      <a href="{{ target }}">{{ item.description }}</a>
       {%- else %}
       {{ item.description }}
       {%- endif %}

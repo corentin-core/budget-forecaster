@@ -1,67 +1,21 @@
 {% if history %}
-{% set here = ('/targets/' ~ form.kind ~ '/' ~ form.target_id ~ '/history?months=' ~ history.months ~ '&return_to=' ~ (return_to | urlencode)) %}
-{% set back = here | urlencode %}
-{% macro operation_lines(occ) %}
-  {% for op in occ.operations %}
-  <a class="linked-op row-hover" href="/operations/{{ op.operation_id }}?return_to={{ back }}">
-    <span class="date">{{ op.operation_date | frdate }}</span>
-    <span class="desc">{{ op.description }}</span>
-    <span class="num {{ 'positive' if op.amount > 0 else 'negative' }}">{{ op.amount | signed_eur(currency) }}</span>
-  </a>
-  {% endfor %}
-{% endmacro %}
+{% set months = history.months %}
+{% if upcoming %}
+<section class="card linked-card" id="upcoming">
+  <div class="card-head"><h2>{{ _("Upcoming") }}</h2></div>
+  <ul class="linked-list">
+    {% for occ in upcoming %}
+    {% include "fragments/occurrence_row.html" %}
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 <section class="card linked-card" id="linked">
-  <div class="card-head"><h2>{{ _("Linked operations") }}</h2></div>
+  <div class="card-head"><h2>{{ _("Past") }}</h2></div>
   {% if history.occurrences %}
   <ul class="linked-list">
     {% for occ in history.occurrences %}
-    <li>
-      {% if form.is_planned %}
-      <div class="linked-head">
-        <span class="linked-when">{{ occ.label }}</span>
-        <span class="linked-state {{ occ.state.value }}{{ ' late' if occ.days_late is not none }}">
-          {%- if occ.state.value == "upcoming" -%}
-            {{ _("Upcoming") }} · {{ occ.planned | signed_eur(currency) }}
-          {%- elif occ.days_late -%}
-            {{ _("{n} d late").format(n=occ.days_late) }}
-          {%- elif occ.state.value == "linked" -%}
-            {%- if (occ.total | round(2)) == (occ.planned | round(2)) -%}
-              {{ _("as planned") }}
-            {%- else -%}
-              {#- A refund on an expense keeps its sign, so it does not read as a payment. -#}
-              {%- set paid = occ.total | abs | eur(currency) if (occ.total > 0) == (occ.planned > 0) else occ.total | signed_eur(currency) -%}
-              {{ _("{paid} for {planned} planned").format(paid=paid, planned=occ.planned | abs | eur(currency)) }}
-            {%- endif -%}
-          {%- elif occ.state.value == "not_linked" -%}
-            {{ _("Not linked") }}
-          {%- elif occ.state.value == "postponed" -%}
-            {{ _("postponed to {date}").format(date=occ.postponed_to | frdate) }}
-          {%- elif occ.state.value == "skipped" -%}
-            {{ _("forgotten") }}
-          {%- endif -%}
-        </span>
-      </div>
-      {{ operation_lines(occ) }}
-      {% if occ.days_late is not none or occ.state.value == "not_linked" %}
-      <a class="btn small" href="/overdue/{{ form.target_id }}/{{ occ.start }}/link?return_to={{ back }}">{{ _("Link…") }}</a>
-      {% endif %}
-      {% else %}
-      {# A budget period holds many operations: only the running one is open. #}
-      <details class="linked-period" {{ 'open' if occ.state.value == 'in_progress' }}>
-        <summary class="linked-head">
-          <span class="linked-when">{{ occ.label }}</span>
-          <span class="linked-state">
-            {{ _("{spent} of {planned}").format(spent=occ.consumed | eur0(currency), planned=occ.planned | abs | eur0(currency)) }}
-            · {{ _("{} operation(s)").format(occ.operations | length) }}
-          </span>
-        </summary>
-        {{ operation_lines(occ) }}
-        {% if occ.end %}
-        <a class="btn small" href="/operations?{{ {'category': form.category_value, 'date_from': occ.start.isoformat(), 'date_to': occ.end.isoformat(), 'unlinked': 'true', 'return_to': here} | urlencode }}">{{ _("Find unlinked operations") }}</a>
-        {% endif %}
-      </details>
-      {% endif %}
-    </li>
+    {% include "fragments/occurrence_row.html" %}
     {% endfor %}
   </ul>
   {% else %}

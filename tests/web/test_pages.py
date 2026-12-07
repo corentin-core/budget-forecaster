@@ -153,8 +153,8 @@ class TestUpcomingRendering:
         html = self._render(app, plain)
         assert "up-note" not in html
 
-    def test_the_description_opens_the_planned_operation(self, app: FastAPI) -> None:
-        """The list names planned operations, so it leads to them."""
+    def test_the_description_opens_the_occurrence(self, app: FastAPI) -> None:
+        """The list names payments, so it leads to their row of occurrences."""
         item = UpcomingIteration(
             planned_operation_id=7,
             iteration_date=date(2025, 4, 2),
@@ -164,7 +164,10 @@ class TestUpcomingRendering:
             period=None,
         )
         html = self._render(app, item)
-        assert '<a href="/targets/planned/7?return_to=/">Rent</a>' in html
+        assert (
+            '<a href="/targets/planned/7/history?return_to=/#occ-2025-04-02">Rent</a>'
+            in html
+        )
 
     def test_an_unsaved_operation_stays_plain_text(self, app: FastAPI) -> None:
         """Without an id there is no page to open."""

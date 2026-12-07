@@ -2828,6 +2828,31 @@ details[open] > .overdue-summary .overdue-caret::before {
 .linked-list .btn.small {
   margin-top: var(--sp-6);
 }
+.occ-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+}
+.occ-usual {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.occ-amount-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  margin-top: var(--sp-8);
+}
+.occ-answers {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-8);
+}
+/* An occurrence with its own amount reads apart from the usual ones. */
+.linked-state.overridden {
+  color: var(--text);
+  font-weight: 600;
+}
 .linked-more {
   margin-top: var(--sp-12);
 }

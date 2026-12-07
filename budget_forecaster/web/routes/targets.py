@@ -1,5 +1,6 @@
 """Budget and planned-operation management: the /targets list, per-target edit
-pages, and the create / update / delete / end / split writes.
+pages, and the create / update / delete / end / split writes, down to the amount
+of one occurrence.
 
 A ``kind`` path segment ("budget" | "planned") selects the target type; both map
 to symmetric ApplicationService methods. Every write refreshes the forecast.
@@ -14,9 +15,11 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
+from budget_forecaster.core.types import LinkType
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
 from budget_forecaster.domain.operation.planned_operation import PlannedOperation
 from budget_forecaster.exceptions import BudgetForecasterError
+from budget_forecaster.i18n import _
 from budget_forecaster.services.application_service import ApplicationService
 from budget_forecaster.web import forms, linking
 from budget_forecaster.web.dependencies import get_app_service, refresh_forecast
@@ -24,6 +27,8 @@ from budget_forecaster.web.formatting import sorted_categories
 from budget_forecaster.web.linked_history import (
     HISTORY_STEP_MONTHS,
     build_linked_history,
+    build_upcoming_occurrences,
+    find_occurrence,
 )
 from budget_forecaster.web.redirects import safe_local_path
 from budget_forecaster.web.rendering import render_template
@@ -229,9 +234,115 @@ async def target_history(
             else f"{edit}?{urlencode({'return_to': here})}"
         ),
         currency=app.currency,
+        upcoming=build_upcoming_occurrences(app, target),
         history=build_linked_history(app, target, months),
         decided=(app.get_iteration_resolutions(target_id) if form.is_planned else ()),
     )
+
+
+class OccurrenceRef(NamedTuple):
+    """One occurrence row of the occurrences page, and the page it sits on."""
+
+    kind: str
+    target_id: int
+    start: date
+    months: int
+    return_to: str
+
+
+def get_occurrence_ref(
+    kind: str,
+    target_id: int,
+    start: date,
+    months: int = HISTORY_STEP_MONTHS,
+    return_to: str = "/targets",
+) -> OccurrenceRef:
+    """Read the occurrence a row route acts on from its path and query."""
+    _require_kind(kind)
+    return OccurrenceRef(kind, target_id, start, months, _safe_return_to(return_to))
+
+
+def _render_occurrence(
+    request: Request,
+    app: ApplicationService,
+    ref: OccurrenceRef,
+    *,
+    value: str | None = None,
+    error: str | None = None,
+) -> Response:
+    """Render one occurrence row, or its amount form when value is given."""
+    target = _get_target(app, ref.kind, ref.target_id)
+    if (occ := find_occurrence(app, target, ref.start)) is None:
+        raise HTTPException(status_code=404)
+    return render_template(
+        request,
+        "fragments/occurrence_row.html",
+        active="targets",
+        form=build_target_form(ref.kind, target, default_category="OTHER"),
+        occ=occ,
+        currency=app.currency,
+        months=ref.months,
+        return_to=ref.return_to,
+        amount_value=value,
+        error=error,
+        # The swap must not fold away the budget period the user was in.
+        period_open=True,
+    )
+
+
+@router.get("/targets/{kind}/{target_id}/occurrences/{start}")
+async def occurrence_row(
+    request: Request,
+    app: ApplicationService = Depends(get_app_service),
+    ref: OccurrenceRef = Depends(get_occurrence_ref),
+) -> Response:
+    """Return an occurrence row as it stands, used to cancel out of its form."""
+    return _render_occurrence(request, app, ref)
+
+
+@router.get("/targets/{kind}/{target_id}/occurrences/{start}/amount")
+async def occurrence_amount_form(
+    request: Request,
+    app: ApplicationService = Depends(get_app_service),
+    ref: OccurrenceRef = Depends(get_occurrence_ref),
+) -> Response:
+    """Return the in-place form that sets the amount of one occurrence."""
+    target = _get_target(app, ref.kind, ref.target_id)
+    value = f"{target.amount_of(ref.start):.2f}".replace(".", ",")
+    return _render_occurrence(request, app, ref, value=value)
+
+
+@router.post("/targets/{kind}/{target_id}/occurrences/{start}/amount")
+async def set_occurrence_amount(
+    request: Request,
+    app: ApplicationService = Depends(get_app_service),
+    ref: OccurrenceRef = Depends(get_occurrence_ref),
+) -> Response:
+    """Give one occurrence its own amount; the usual amount restores it.
+
+    A refused amount answers the form again, with the reason, so the swap keeps
+    what the user typed.
+    """
+    target = _get_target(app, ref.kind, ref.target_id)
+    raw = forms.form_to_dict(await request.form()).get("amount", "")
+    target_type = (
+        LinkType.PLANNED_OPERATION if ref.kind == _PLANNED else LinkType.BUDGET
+    )
+    try:
+        amount = forms.parse_amount(raw, target.currency)
+        app.set_iteration_amount(target_type, ref.target_id, ref.start, amount)
+    except forms.FormError as exc:
+        return _render_occurrence(request, app, ref, value=raw, error=str(exc))
+    except ValueError:
+        # The one refusal the form can reach: a budget period of the other sign.
+        error = (
+            _("This occurrence cannot take this amount")
+            if ref.kind == _PLANNED
+            else _("A period keeps the sign of the budget")
+        )
+        return _render_occurrence(request, app, ref, value=raw, error=error)
+    refresh_forecast(app)
+    return _render_occurrence(request, app, ref)
 
 
 def _is_amount(raw: str) -> bool:
