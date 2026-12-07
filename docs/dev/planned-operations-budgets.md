@@ -109,6 +109,36 @@ them with today's date.
 The button appears only when the first iteration is over and the target has not ended
 yet. Ending earlier would keep nothing, and ending an ended target would extend it.
 
+## Iteration Amounts
+
+One iteration of a recurring planned operation or budget can have its own amount, which
+replaces the usual amount for that iteration only. A budget iteration is its period,
+identified by the period's start date.
+
+- **Reading**: `amount_of(iteration_date)` returns the iteration's own amount, or the
+  usual one. The forecast balance, the month view, the gaps card, matching and the
+  overdue card all read it.
+- **Zero**: an iteration whose amount is zero is not expected. It is not forecast, never
+  late, never offered for linking, and the matcher links nothing to it.
+- **Setting**: `set_iteration_amount(target_type, target_id, iteration_date, amount)`
+  stores the amount and matches the unlinked operations again. An amount equal to the
+  usual one removes the stored amount.
+- **Validation**: the target must be recurring, the date must start one of its
+  iterations, and the amount must have the target's currency. A budget period keeps the
+  budget's sign or is zero, since a linked operation only ever reduces what is left of a
+  budget. A planned operation may change sign, such as a yearly regularization that
+  turns into a refund.
+
+The iteration amounts follow their target:
+
+- **Edit**: the amounts of iterations the edited target no longer produces are deleted,
+  the others stay. Each amount is absolute, so editing the usual amount leaves them as
+  they are.
+- **End**: the amounts of the dropped iterations are deleted.
+- **Split**: the amounts of iterations from the split date onwards move to the new
+  target, unless its new period no longer produces them.
+- **Delete**: the amounts go with the target.
+
 ## Status Filtering
 
 The management list shows only active targets by default; unticking "active only" shows

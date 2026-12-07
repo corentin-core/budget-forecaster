@@ -267,7 +267,8 @@ def _end_fix(
     for occurrence in planned_op.date_range.iterate_over_date_ranges():
         if occurrence.start_date > fix.window_end:
             break
-        occurrences.append(occurrence.start_date)
+        if not planned_op.is_zero_iteration(occurrence.start_date):
+            occurrences.append(occurrence.start_date)
     last_two = occurrences[-2:]
     if (
         len(last_two) < 2

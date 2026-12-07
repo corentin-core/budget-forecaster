@@ -10,7 +10,7 @@ from budget_forecaster.core.amount import Amount
 from budget_forecaster.domain.account.account import Account
 from budget_forecaster.domain.forecast.forecast import Forecast
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
-from budget_forecaster.domain.operation.operation_range import OperationRangeInterface
+from budget_forecaster.domain.operation.operation_range import OperationRange
 
 
 class AccountForecaster:  # pylint: disable=too-few-public-methods
@@ -52,7 +52,7 @@ class AccountForecaster:  # pylint: disable=too-few-public-methods
         )
 
     def _compute_operations(
-        self, operation_range: OperationRangeInterface, target_date: date
+        self, operation_range: OperationRange, target_date: date
     ) -> Iterator[HistoricOperation]:
         balance_date = self._account.balance_date
         for dr in operation_range.date_range.iterate_over_date_ranges(balance_date):
@@ -62,7 +62,9 @@ class AccountForecaster:  # pylint: disable=too-few-public-methods
             if dr.is_expired(balance_date):
                 continue
 
-            amount_per_day = operation_range.amount / dr.total_duration.days
+            amount_per_day = (
+                operation_range.amount_of(dr.start_date) / dr.total_duration.days
+            )
             budget_start_date = max(dr.start_date, balance_date + timedelta(days=1))
             budget_end_date = min(dr.last_date, target_date)
             budget_current_date = budget_start_date

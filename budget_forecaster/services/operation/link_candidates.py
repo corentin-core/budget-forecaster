@@ -63,9 +63,18 @@ def amount_match(
     operation: HistoricOperation,
     target: OperationRange,
     ratio: float = _CLOSE_AMOUNT_RATIO,
+    iteration_date: date | None = None,
 ) -> AmountMatch:
-    """Compare the two amounts, ignoring their sign."""
-    theirs = abs(float(target.amount))
+    """Compare the two amounts, ignoring their sign.
+
+    Against the amount of the occurrence on iteration_date when given, else the
+    target's usual amount.
+    """
+    theirs = abs(
+        target.amount_of(iteration_date)
+        if iteration_date is not None
+        else float(target.amount)
+    )
     if (ours := abs(float(operation.amount))) == theirs:
         return AmountMatch.EXACT
     if theirs and abs(ours - theirs) <= theirs * ratio:
@@ -85,15 +94,28 @@ def best_score(
     target with no occurrence inside the window therefore scores 0, one-off or
     yearly alike, rather than on amount and category alone.
     """
+    return _best_occurrence(operation, target, window)[0]
+
+
+def _best_occurrence(
+    operation: HistoricOperation, target: Target, window: timedelta
+) -> tuple[float, date | None]:
+    """The best score within window and the occurrence reaching it.
+
+    An occurrence set to zero is not expected, so it is never offered.
+    """
     earliest = operation.operation_date - window
     latest = operation.operation_date + window
-    best = 0.0
+    best: tuple[float, date | None] = (0.0, None)
     for iteration in target.date_range.iterate_over_date_ranges(earliest):
         if iteration.start_date > latest:
             break
         if iteration.start_date < earliest:
             continue
-        best = max(best, _score(operation, target, iteration.start_date))
+        if target.is_zero_iteration(iteration.start_date):
+            continue
+        if (score := _score(operation, target, iteration.start_date)) > best[0]:
+            best = (score, iteration.start_date)
     return best
 
 
@@ -119,12 +141,15 @@ def rank_targets(
     for target in targets:
         if (target_id := target.id) is None:
             continue
+        score, iteration_date = _best_occurrence(operation, target, CANDIDATE_WINDOW)
         scored.append(
             ScoredTarget(
                 target=target,
                 target_id=target_id,
-                score=best_score(operation, target),
-                amount_match=amount_match(operation, target),
+                score=score,
+                amount_match=amount_match(
+                    operation, target, iteration_date=iteration_date
+                ),
             )
         )
     scored.sort(key=lambda s: s.score, reverse=True)
@@ -150,12 +175,12 @@ def rank_operations(
     an expense. Ties break on distance to the occurrence, then on id, so the
     order is stable.
     """
-    expense = float(target.amount) < 0
+    expense = (target.amount_of(iteration_date) or target.amount) < 0
     scored = [
         ScoredOperation(
             operation=operation,
             score=_score(operation, target, iteration_date),
-            amount_match=amount_match(operation, target),
+            amount_match=amount_match(operation, target, iteration_date=iteration_date),
         )
         for operation in operations
         if (float(operation.amount) < 0) == expense

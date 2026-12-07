@@ -1,7 +1,7 @@
 """SQLite repository for account data persistence."""
 
 # pylint: disable=too-many-arguments,too-many-positional-arguments
-# pylint: disable=too-many-public-methods
+# pylint: disable=too-many-public-methods,too-many-lines
 
 import functools
 import json
@@ -26,6 +26,7 @@ from budget_forecaster.core.types import (
     Category,
     CategorySource,
     IterationAction,
+    IterationDate,
     LinkType,
     OperationId,
     SyncRun,
@@ -380,7 +381,11 @@ class SqliteRepository(RepositoryInterface):
                duration_value, duration_unit, period_value, period_unit, end_date
                FROM budgets ORDER BY start_date"""
         )
-        return tuple(self._row_to_budget(row) for row in cursor.fetchall())
+        amounts = self._iteration_amounts_by_target(LinkType.BUDGET)
+        return tuple(
+            self._row_to_budget(row, amounts.get(row["id"], {}))
+            for row in cursor.fetchall()
+        )
 
     def get_budget_by_id(self, budget_id: int) -> Budget:
         """Get a budget by id."""
@@ -393,7 +398,8 @@ class SqliteRepository(RepositoryInterface):
         )
         if (row := cursor.fetchone()) is None:
             raise BudgetNotFoundError(budget_id)
-        return self._row_to_budget(row)
+        amounts = self._iteration_amounts_by_target(LinkType.BUDGET, budget_id)
+        return self._row_to_budget(row, amounts.get(budget_id, {}))
 
     @_atomic
     def upsert_budget(self, budget: Budget) -> int:
@@ -448,11 +454,17 @@ class SqliteRepository(RepositoryInterface):
 
     @_atomic
     def delete_budget(self, budget_id: int) -> None:
-        """Delete a budget."""
+        """Delete a budget and the amounts of its iterations."""
         conn = self._get_connection()
+        conn.execute(
+            "DELETE FROM iteration_amounts WHERE target_type = ? AND target_id = ?",
+            (LinkType.BUDGET.value, budget_id),
+        )
         conn.execute("DELETE FROM budgets WHERE id = ?", (budget_id,))
 
-    def _row_to_budget(self, row: sqlite3.Row) -> Budget:
+    def _row_to_budget(
+        self, row: sqlite3.Row, iteration_amounts: dict[IterationDate, float]
+    ) -> Budget:
         """Convert a database row to a Budget object."""
         dr = self._deserialize_budget_date_range(
             start_date=date.fromisoformat(row["start_date"]),
@@ -468,6 +480,10 @@ class SqliteRepository(RepositoryInterface):
             amount=Amount(row["amount"], row["currency"]),
             category=Category(row["category"]),
             date_range=dr,
+            iteration_amounts={
+                day: Amount(value, row["currency"])
+                for day, value in iteration_amounts.items()
+            },
         )
 
     # Planned Operation methods
@@ -481,7 +497,11 @@ class SqliteRepository(RepositoryInterface):
                approximation_date_days, approximation_amount_ratio
                FROM planned_operations ORDER BY start_date"""
         )
-        return tuple(self._row_to_planned_operation(row) for row in cursor.fetchall())
+        amounts = self._iteration_amounts_by_target(LinkType.PLANNED_OPERATION)
+        return tuple(
+            self._row_to_planned_operation(row, amounts.get(row["id"], {}))
+            for row in cursor.fetchall()
+        )
 
     def get_planned_operation_by_id(self, op_id: int) -> PlannedOperation:
         """Get a planned operation by id."""
@@ -495,7 +515,8 @@ class SqliteRepository(RepositoryInterface):
         )
         if (row := cursor.fetchone()) is None:
             raise PlannedOperationNotFoundError(op_id)
-        return self._row_to_planned_operation(row)
+        amounts = self._iteration_amounts_by_target(LinkType.PLANNED_OPERATION, op_id)
+        return self._row_to_planned_operation(row, amounts.get(op_id, {}))
 
     @_atomic
     def upsert_planned_operation(self, op: PlannedOperation) -> int:
@@ -559,16 +580,22 @@ class SqliteRepository(RepositoryInterface):
 
     @_atomic
     def delete_planned_operation(self, op_id: int) -> None:
-        """Delete a planned operation and the iteration decisions taken on it."""
+        """Delete a planned operation, its iteration decisions and amounts."""
         conn = self._get_connection()
         # The schema declares ON DELETE CASCADE, but SQLite only honours it with
         # PRAGMA foreign_keys ON, which this connection does not set.
         conn.execute(
             "DELETE FROM iteration_resolutions WHERE planned_operation_id = ?", (op_id,)
         )
+        conn.execute(
+            "DELETE FROM iteration_amounts WHERE target_type = ? AND target_id = ?",
+            (LinkType.PLANNED_OPERATION.value, op_id),
+        )
         conn.execute("DELETE FROM planned_operations WHERE id = ?", (op_id,))
 
-    def _row_to_planned_operation(self, row: sqlite3.Row) -> PlannedOperation:
+    def _row_to_planned_operation(
+        self, row: sqlite3.Row, iteration_amounts: dict[IterationDate, float]
+    ) -> PlannedOperation:
         """Convert a database row to a PlannedOperation object."""
         dr = self._deserialize_planned_op_date_range(
             start_date=date.fromisoformat(row["start_date"]),
@@ -591,6 +618,10 @@ class SqliteRepository(RepositoryInterface):
             amount=Amount(row["amount"], row["currency"]),
             category=Category(row["category"]),
             date_range=dr,
+            iteration_amounts={
+                day: Amount(value, row["currency"])
+                for day, value in iteration_amounts.items()
+            },
         )
         op.set_matcher_params(
             description_hints=hints,
@@ -983,6 +1014,59 @@ class SqliteRepository(RepositoryInterface):
             "WHERE planned_operation_id = ? AND iteration_date = ?",
             (planned_operation_id, iteration_date.isoformat()),
         )
+
+    # Iteration amount methods
+
+    @_atomic
+    def upsert_iteration_amount(
+        self,
+        target_type: LinkType,
+        target_id: TargetId,
+        iteration_date: IterationDate,
+        amount: float,
+    ) -> None:
+        """Store the amount of one iteration, replacing any previous one."""
+        conn = self._get_connection()
+        conn.execute(
+            """INSERT INTO iteration_amounts
+                   (target_type, target_id, iteration_date, amount)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(target_type, target_id, iteration_date) DO UPDATE SET
+                   amount = excluded.amount""",
+            (target_type.value, target_id, iteration_date.isoformat(), amount),
+        )
+
+    @_atomic
+    def delete_iteration_amount(
+        self, target_type: LinkType, target_id: TargetId, iteration_date: IterationDate
+    ) -> None:
+        """Delete the amount of one iteration."""
+        conn = self._get_connection()
+        conn.execute(
+            "DELETE FROM iteration_amounts "
+            "WHERE target_type = ? AND target_id = ? AND iteration_date = ?",
+            (target_type.value, target_id, iteration_date.isoformat()),
+        )
+
+    def _iteration_amounts_by_target(
+        self, target_type: LinkType, target_id: TargetId | None = None
+    ) -> dict[TargetId, dict[IterationDate, float]]:
+        """The stored iteration amounts of one kind of target, by target id."""
+        conn = self._get_connection()
+        query = (
+            "SELECT target_id, iteration_date, amount FROM iteration_amounts "
+            "WHERE target_type = ?"
+        )
+        params: tuple[str | int, ...] = (target_type.value,)
+        if target_id is not None:
+            query += " AND target_id = ?"
+            params += (target_id,)
+        amounts: dict[TargetId, dict[IterationDate, float]] = {}
+        for row in conn.execute(query, params).fetchall():
+            amounts.setdefault(row["target_id"], {})[
+                date.fromisoformat(row["iteration_date"])
+            ] = row["amount"]
+        return amounts
 
     # Private helpers
 

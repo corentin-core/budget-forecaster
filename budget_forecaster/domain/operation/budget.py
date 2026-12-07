@@ -1,6 +1,7 @@
 """Module for the budget class."""
 
 import math
+from collections.abc import Mapping
 from datetime import date, timedelta
 from typing import Any
 
@@ -8,7 +9,7 @@ from dateutil.relativedelta import relativedelta
 
 from budget_forecaster.core.amount import Amount
 from budget_forecaster.core.date_range import DateRangeInterface, RecurringDateRange
-from budget_forecaster.core.types import BudgetId, Category
+from budget_forecaster.core.types import BudgetId, Category, IterationDate
 from budget_forecaster.domain.operation.operation_range import OperationRange
 from budget_forecaster.services.operation.operation_matcher import OperationMatcher
 
@@ -19,15 +20,16 @@ class Budget(OperationRange):
     It can be periodic or not.
     """
 
-    def __init__(
+    def __init__(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         self,
         record_id: BudgetId | None,
         description: str,
         amount: Amount,
         category: Category,
         date_range: DateRangeInterface,
+        iteration_amounts: Mapping[IterationDate, Amount] | None = None,
     ):
-        super().__init__(description, amount, category, date_range)
+        super().__init__(description, amount, category, date_range, iteration_amounts)
         self._id = record_id
         self._operation_matcher = OperationMatcher(operation_range=self)
         # Only operations strictly in the budget date range will be considered
@@ -58,6 +60,17 @@ class Budget(OperationRange):
         )
         return self
 
+    def _check_iteration_amount(
+        self, iteration_date: IterationDate, amount: Amount
+    ) -> None:
+        super()._check_iteration_amount(iteration_date, amount)
+        # A linked operation only ever reduces what is left of a budget, so a
+        # period of the opposite sign could never be consumed.
+        if amount.value != 0 and (amount.value < 0) != (self.amount < 0):
+            raise ValueError(
+                f"A period of {self.description} must keep the budget's sign"
+            )
+
     def split_at(
         self,
         split_date: date,
@@ -84,7 +97,14 @@ class Budget(OperationRange):
 
         terminated_range, continuation_range = self.date_range.split_at(split_date)
 
-        terminated = self.replace(date_range=terminated_range)
+        terminated = self.replace(
+            date_range=terminated_range,
+            iteration_amounts={
+                day: value
+                for day, value in self.iteration_amounts.items()
+                if day < split_date
+            },
+        )
 
         amount = new_amount or Amount(self.amount, self.currency)
         dr = continuation_range
@@ -106,6 +126,11 @@ class Budget(OperationRange):
             amount=amount,
             category=self.category,
             date_range=dr,
+            iteration_amounts={
+                day: value
+                for day, value in self.iteration_amounts.items()
+                if day >= split_date
+            },
         ).set_matcher_params(
             description_hints=self.matcher.description_hints,
             approximation_date_range=self.matcher.approximation_date_range,
@@ -147,6 +172,7 @@ class Budget(OperationRange):
             amount=new_amount,
             category=new_category,
             date_range=new_date_range,
+            iteration_amounts=kwargs.get("iteration_amounts", self.iteration_amounts),
         ).set_matcher_params(
             description_hints=self.matcher.description_hints,
             approximation_date_range=self.matcher.approximation_date_range,

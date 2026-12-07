@@ -131,14 +131,14 @@ def get_upcoming_iterations(
         for date_range in op.date_range.iterate_over_date_ranges(from_date=start):
             if (iteration_date := date_range.start_date) > cutoff:
                 break
-            if iteration_date < start:
+            if iteration_date < start or op.is_zero_iteration(iteration_date):
                 continue
             iterations.append(
                 UpcomingIteration(
                     planned_operation_id=op.id,
                     iteration_date=iteration_date,
                     description=op.description,
-                    amount=op.amount,
+                    amount=op.amount_of(iteration_date),
                     currency=op.currency,
                     period=period,
                 )
@@ -186,7 +186,7 @@ def _postponed_into_window(
                 planned_operation_id=op.id,
                 iteration_date=moved_to,
                 description=op.description,
-                amount=op.amount,
+                amount=op.amount_of(resolution.iteration_date),
                 currency=op.currency,
                 period=period,
                 postponed_from=resolution.iteration_date,
@@ -780,6 +780,18 @@ class ApplicationService:  # pylint: disable=too-many-instance-attributes,too-ma
     def end_budget(self, budget_id: BudgetId, end_date: date) -> Budget:
         """Stop a recurring budget on end_date, keeping its past."""
         return self._targets_uc.end_budget(budget_id, end_date)
+
+    def set_iteration_amount(
+        self,
+        target_type: LinkType,
+        target_id: TargetId,
+        iteration_date: IterationDate,
+        amount: Amount,
+    ) -> PlannedOperation | Budget:
+        """Give one iteration of a recurring target its own amount."""
+        return self._targets_uc.set_iteration_amount(
+            target_type, target_id, iteration_date, amount
+        )
 
     def split_budget_at_date(
         self,

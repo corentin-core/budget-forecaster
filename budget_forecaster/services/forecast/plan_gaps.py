@@ -321,8 +321,8 @@ def _add_planned_operations(
             if day > month_end:
                 break
             if operations_paid := paid.pop((op_id, day), []):
-                _count_paid(gaps, planned_op, index, operations_paid)
-            else:
+                _count_paid(gaps, planned_op, day, index, operations_paid)
+            elif not planned_op.is_zero_iteration(day):
                 unpaid.append(day)
         moved = sorted(
             day
@@ -331,21 +331,24 @@ def _add_planned_operations(
         )
         for day in unpaid:
             if moved:
-                _count_paid(gaps, planned_op, index, paid.pop((op_id, moved.pop(0))))
+                _count_paid(
+                    gaps, planned_op, day, index, paid.pop((op_id, moved.pop(0)))
+                )
             else:
                 item = gaps.item(GapCause.NOT_PAID, planned_op.category, planned_op)
                 item.missed.append(day)
-                item.planned[index] += float(planned_op.amount)
+                item.planned[index] += planned_op.amount_of(day)
 
 
 def _count_paid(
     gaps: _Gaps,
     planned_op: PlannedOperation,
+    day: IterationDate,
     index: int,
     operations_paid: list[HistoricOperation],
 ) -> None:
     """Count one paid occurrence: its planned amount against what paid it."""
     item = gaps.item(GapCause.OTHER_AMOUNT, planned_op.category, planned_op)
-    item.planned[index] += float(planned_op.amount)
+    item.planned[index] += planned_op.amount_of(day)
     item.actual[index] += sum(float(op.amount) for op in operations_paid)
     item.operation_count += len(operations_paid)

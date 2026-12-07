@@ -71,7 +71,9 @@ def compute_match_score(
     # Amount score (40%) - only for PlannedOperation, not Budget
     # Budget amounts represent total budget, not individual operation amounts
     is_budget = isinstance(operation_range, Budget)
-    if not is_budget and (planned_amount := abs(operation_range.amount)) > 0:
+    if not is_budget and (
+        (planned_amount := abs(operation_range.amount_of(iteration_date))) > 0
+    ):
         amount_diff = abs(abs(operation.amount) - planned_amount) / planned_amount
         if amount_diff <= approximation_amount_ratio:
             score += 40.0  # Full score if within tolerance

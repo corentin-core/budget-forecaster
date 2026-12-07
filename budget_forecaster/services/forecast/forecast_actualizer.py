@@ -150,7 +150,11 @@ class ForecastActualizer:  # pylint: disable=too-few-public-methods
             return ()
 
         result: list[PlannedOperation] = [
-            planned_operation.replace(date_range=SingleDay(past.effective_date))
+            planned_operation.replace(
+                date_range=SingleDay(past.effective_date),
+                amount=Amount(past.amount, planned_operation.currency),
+                iteration_amounts={},
+            )
             for past in past_iterations
             if past.effective_date is not None
         ]
@@ -370,7 +374,13 @@ class ForecastActualizer:  # pylint: disable=too-few-public-methods
                 current_dr := budget.date_range.current_date_range(balance_date)
             ) is not None:
                 # create a budget for the current period and update it
-                current_budget = budget.replace(date_range=current_dr)
+                current_budget = budget.replace(
+                    date_range=current_dr,
+                    amount=Amount(
+                        budget.amount_of(current_dr.start_date), budget.currency
+                    ),
+                    iteration_amounts={},
+                )
                 iteration_date = current_dr.start_date
 
                 linked_op_ids = self._get_linked_operation_ids(

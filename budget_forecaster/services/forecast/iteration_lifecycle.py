@@ -89,6 +89,9 @@ def derive_past_iterations(
             continue
         if iteration_date in matched_iterations:
             continue
+        # An iteration set to zero was never expected: nothing can be late.
+        if planned_operation.is_zero_iteration(iteration_date):
+            continue
 
         resolution = resolutions.get(iteration_date)
         state, effective_date = _derive_state(
@@ -99,7 +102,7 @@ def derive_past_iterations(
                 planned_operation_id=planned_operation.id,
                 iteration_date=iteration_date,
                 description=planned_operation.description,
-                amount=planned_operation.amount,
+                amount=planned_operation.amount_of(iteration_date),
                 currency=planned_operation.currency,
                 state=state,
                 effective_date=effective_date,

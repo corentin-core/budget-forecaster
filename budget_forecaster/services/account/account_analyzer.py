@@ -382,7 +382,7 @@ class AccountAnalyzer:
                             planned_op.category,
                             month_start,
                             BudgetColumn.UNREALIZED_INTERNAL,
-                            planned_op.amount,
+                            planned_op.amount_of(date_range.start_date),
                         )
 
     def _fill_unrealized_budgets(
@@ -413,7 +413,11 @@ class AccountAnalyzer:
                 consumed = abs(
                     link_indexes.budget_linked_amounts[budget.id, period.start_date]
                 )
-                if (remaining := max(0.0, abs(budget.amount) - consumed)) == 0.0:
+                if (
+                    remaining := max(
+                        0.0, abs(budget.amount_of(period.start_date)) - consumed
+                    )
+                ) == 0.0:
                     continue
                 # Preserve the sign: expenses are negative, income is positive
                 left = budget.replace(
@@ -422,6 +426,7 @@ class AccountAnalyzer:
                         -remaining if budget.amount < 0 else remaining,
                         budget.currency,
                     ),
+                    iteration_amounts={},
                 )
                 for ts in months:
                     month_start = ts.date()

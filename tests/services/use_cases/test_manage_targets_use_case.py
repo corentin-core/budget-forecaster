@@ -3,7 +3,7 @@
 # pylint: disable=too-few-public-methods
 
 from datetime import date
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, call
 
 import pytest
 from dateutil.relativedelta import relativedelta
@@ -260,7 +260,10 @@ class TestSplitPlannedOperation:
         mock_forecast_service.add_planned_operation.assert_called_once_with(
             continuation
         )
-        mock_matcher_cache.add_matcher.assert_called_once_with(new_op)
+        assert mock_matcher_cache.add_matcher.call_args_list == [
+            call(terminated),
+            call(new_op),
+        ]
 
 
 class TestGetNextNonActualizedIteration:
@@ -345,13 +348,14 @@ class TestUpdateBudget:
         mock_operation_link_service: MagicMock,
         mock_matcher_cache: MagicMock,
     ) -> None:
-        """Update deletes automatic links and recreates them."""
+        """Update reads the budget back, deletes automatic links and recreates them."""
         budget = MagicMock(spec=Budget)
         budget.id = 5
         updated_budget = MagicMock(spec=Budget)
         updated_budget.id = 5
         updated_budget.matcher = MagicMock(spec=OperationMatcher)
-        mock_forecast_service.update_budget.return_value = updated_budget
+        updated_budget.iteration_amounts = {}
+        mock_forecast_service.get_budget_by_id.return_value = updated_budget
         mock_operation_link_service.create_heuristic_links.return_value = []
 
         result = use_case.update_budget(budget)
@@ -422,7 +426,10 @@ class TestSplitBudget:
         assert result is new_budget
         mock_forecast_service.update_budget.assert_called_once_with(terminated)
         mock_forecast_service.add_budget.assert_called_once_with(continuation)
-        mock_matcher_cache.add_matcher.assert_called_once_with(new_budget)
+        assert mock_matcher_cache.add_matcher.call_args_list == [
+            call(terminated),
+            call(new_budget),
+        ]
 
         # Link for op 20 (after split) should be migrated
         mock_operation_link_service.delete_link.assert_called_once_with(20)

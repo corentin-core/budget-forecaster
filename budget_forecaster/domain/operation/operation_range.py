@@ -1,12 +1,14 @@
 """Module for operation ranges."""
 import abc
-from datetime import date
+from collections.abc import Mapping
+from datetime import date, datetime
 from functools import total_ordering
-from typing import Any
+from types import MappingProxyType
+from typing import Any, Self, cast
 
 from budget_forecaster.core.amount import Amount
-from budget_forecaster.core.date_range import DateRangeInterface
-from budget_forecaster.core.types import Category
+from budget_forecaster.core.date_range import DateRangeInterface, RecurringDateRange
+from budget_forecaster.core.types import Category, IterationDate
 
 
 @total_ordering
@@ -86,11 +88,15 @@ class OperationRange(OperationRangeInterface):
         amount: Amount,
         category: Category,
         date_range: DateRangeInterface,
+        iteration_amounts: Mapping[IterationDate, Amount] | None = None,
     ) -> None:
         self._description = description
         self._amount = amount
         self._category = category
         self._date_range = date_range
+        self._iteration_amounts: Mapping[IterationDate, Amount] = MappingProxyType(
+            dict(iteration_amounts or {})
+        )
 
     @property
     def description(self) -> str:
@@ -112,6 +118,72 @@ class OperationRange(OperationRangeInterface):
     def date_range(self) -> DateRangeInterface:
         return self._date_range
 
+    @property
+    def iteration_amounts(self) -> Mapping[IterationDate, Amount]:
+        """The amounts that replace the usual one for some iterations, by start date."""
+        return self._iteration_amounts
+
+    def amount_of(self, iteration_date: IterationDate) -> float:
+        """The amount of the iteration starting on iteration_date."""
+        if (stored := self._iteration_amounts.get(iteration_date)) is not None:
+            return stored.value
+        return self.amount
+
+    def is_zero_iteration(self, iteration_date: IterationDate) -> bool:
+        """Whether the iteration was set to zero, so it is not expected at all."""
+        return self.amount_of(iteration_date) == 0
+
+    def with_iteration_amount(
+        self, iteration_date: IterationDate, amount: Amount
+    ) -> Self:
+        """Return a copy where the iteration starting on iteration_date has amount.
+
+        An amount equal to the usual one removes the iteration's own amount.
+
+        Raises:
+            TypeError: If iteration_date is a datetime.
+            ValueError: If the range is not periodic, the date is not an iteration
+                start, or the currency differs.
+        """
+        self._check_iteration_amount(iteration_date, amount)
+        amounts = dict(self._iteration_amounts)
+        if amount.value == self.amount:
+            amounts.pop(iteration_date, None)
+        else:
+            amounts[iteration_date] = amount
+        # Every subclass overrides replace to return its own type.
+        return cast(Self, self.replace(iteration_amounts=amounts))
+
+    def produces_iteration(self, iteration_date: IterationDate) -> bool:
+        """Whether an iteration of the date range starts on iteration_date."""
+        for date_range in self.date_range.iterate_over_date_ranges(
+            from_date=iteration_date
+        ):
+            if date_range.start_date == iteration_date:
+                return True
+            if date_range.start_date > iteration_date:
+                return False
+        return False
+
+    def _check_iteration_amount(
+        self, iteration_date: IterationDate, amount: Amount
+    ) -> None:
+        # datetime subclasses date: it would type-check, then never match a key.
+        if isinstance(iteration_date, datetime):
+            raise TypeError("iteration_date must be a date, got a datetime")
+        if not isinstance(self.date_range, RecurringDateRange):
+            raise ValueError(
+                f"Only a recurring target has iterations: {self.description}"
+            )
+        if not self.produces_iteration(iteration_date):
+            raise ValueError(
+                f"{self.description} has no iteration starting on {iteration_date}"
+            )
+        if amount.currency != self.currency:
+            raise ValueError(
+                f"Amount in {amount.currency} for a target in {self.currency}"
+            )
+
     def amount_on_period(self, start_date: date, end_date: date) -> float:
         if start_date > end_date:
             raise ValueError(
@@ -131,12 +203,13 @@ class OperationRange(OperationRangeInterface):
             if dr.is_future(end_date):
                 break
 
+            iteration_amount = self.amount_of(dr.start_date)
             if dr.start_date >= start_date and dr.last_date <= end_date:
                 # we have a complete period
-                amount += self.amount
+                amount += iteration_amount
                 continue
 
-            amount_per_day = self.amount / dr.total_duration.days
+            amount_per_day = iteration_amount / dr.total_duration.days
             # incomplete period: count the days it shares with [start_date, end_date]
             days_in_period = (
                 min(dr.last_date, end_date) - max(dr.start_date, start_date)
@@ -165,6 +238,7 @@ class OperationRange(OperationRangeInterface):
             amount=new_amount,
             category=new_category,
             date_range=new_date_range,
+            iteration_amounts=kwargs.get("iteration_amounts", self._iteration_amounts),
         )
 
     def __eq__(self, other: object) -> bool:
@@ -175,10 +249,19 @@ class OperationRange(OperationRangeInterface):
             and self._amount == other._amount
             and self._category == other._category
             and self._date_range == other._date_range
+            and self._iteration_amounts == other._iteration_amounts
         )
 
     def __hash__(self) -> int:
-        return hash((self._description, self._amount, self._category, self._date_range))
+        return hash(
+            (
+                self._description,
+                self._amount,
+                self._category,
+                self._date_range,
+                frozenset(self._iteration_amounts.items()),
+            )
+        )
 
     def __repr__(self) -> str:
         return (

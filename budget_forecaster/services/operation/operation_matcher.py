@@ -143,10 +143,23 @@ class OperationMatcher:  # pylint: disable=too-many-public-methods
         return False
 
     def match_amount(self, operation: HistoricOperation) -> bool:
-        """Check if the amount of the operation is close to the amount of the operation range."""
+        """Check if the amount of the operation is close to the amount of the
+        iteration it falls on. An iteration set to zero matches nothing."""
+        iteration = self.operation_range.date_range.current_date_range(
+            operation.operation_date,
+            approx_before=self.approximation_date_range,
+            approx_after=self.approximation_date_range,
+        )
+        expected = (
+            self.operation_range.amount_of(iteration.start_date)
+            if iteration is not None
+            else self.operation_range.amount
+        )
+        if expected == 0:
+            return False
         return (
-            abs(operation.amount - self.operation_range.amount)
-            <= abs(self.operation_range.amount) * self.approximation_amount_ratio
+            abs(operation.amount - expected)
+            <= abs(expected) * self.approximation_amount_ratio
         )
 
     def match_category(self, operation: HistoricOperation) -> bool:

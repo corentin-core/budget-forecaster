@@ -740,6 +740,8 @@ def _next_own_iteration(op: PlannedOperation, after: date) -> date | None:
     occurrence that has already passed would be late again at once.
     """
     next_range = op.date_range.next_date_range(after)
+    while next_range is not None and op.is_zero_iteration(next_range.start_date):
+        next_range = op.date_range.next_date_range(next_range.start_date)
     return next_range.start_date if next_range is not None else None
 
 
