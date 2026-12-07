@@ -33,11 +33,7 @@
       <td class="num" data-label="{{ _('Planned') }}">—</td>
     {% endif %}
     {{ amount(row.actual, _("Actual")) }}
-    {% if row.is_forecasted %}
-      {{ amount(row.linked_actual, _("Of which planned")) }}
-    {% else %}
-      <td class="num" data-label="{{ _('Of which planned') }}">—</td>
-    {% endif %}
+    {{ amount(row.linked_actual, _("Of which planned")) }}
     {{ amount(row.forecast, _("Forecast")) }}
     {{ amount(row.remaining, _("Remaining")) }}
     <td class="bar-cell" data-label="{{ _('Consumption') }}">
