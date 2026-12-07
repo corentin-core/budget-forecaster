@@ -163,6 +163,8 @@ def build_iterations(
             continue
         if iteration.start_date > window_end:
             break
+        if target.is_zero_iteration(iteration.start_date):
+            continue
         scored.append(
             (
                 iteration.start_date,

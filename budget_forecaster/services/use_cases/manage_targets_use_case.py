@@ -39,18 +39,13 @@ logger = logging.getLogger(__name__)
 _Target = TypeVar("_Target", PlannedOperation, Budget)
 
 
-def _produces_iteration(
-    target: PlannedOperation | Budget, iteration_date: date
-) -> bool:
-    """Whether the target's date range still yields that iteration."""
-    for date_range in target.date_range.iterate_over_date_ranges(
-        from_date=iteration_date
-    ):
-        if date_range.start_date == iteration_date:
-            return True
-        if date_range.start_date > iteration_date:
-            return False
-    return False
+def _allows(target: PlannedOperation | Budget, day: date, amount: Amount) -> bool:
+    """Whether the target, as it now stands, still allows that iteration amount."""
+    try:
+        target.with_iteration_amount(day, amount)
+    except ValueError:
+        return False
+    return True
 
 
 def _ended_on(target: _Target, end_date: date) -> _Target:
@@ -122,7 +117,12 @@ class ManageTargetsUseCase:
         if op.id is None:
             raise ValueError("Planned operation must have a valid ID for update")
 
-        updated_op = self._forecast_service.update_planned_operation(op)
+        self._forecast_service.update_planned_operation(op)
+        # The edited operation comes without its iteration amounts: read them back.
+        updated_op = self._drop_orphan_iteration_amounts(
+            LinkType.PLANNED_OPERATION,
+            self._forecast_service.get_planned_operation_by_id(op.id),
+        )
 
         self._matcher_cache.add_matcher(updated_op)
 
@@ -203,7 +203,11 @@ class ManageTargetsUseCase:
         if budget.id is None:
             raise ValueError("Budget must have a valid ID for update")
 
-        updated_budget = self._forecast_service.update_budget(budget)
+        self._forecast_service.update_budget(budget)
+        # The edited budget comes without its iteration amounts: read them back.
+        updated_budget = self._drop_orphan_iteration_amounts(
+            LinkType.BUDGET, self._forecast_service.get_budget_by_id(budget.id)
+        )
 
         self._matcher_cache.add_matcher(updated_budget)
 
@@ -308,8 +312,8 @@ class ManageTargetsUseCase:
         terminated, continuation = original.split_at(split_date, new_amount, new_period)
 
         self._forecast_service.update_planned_operation(terminated)
+        self._matcher_cache.add_matcher(terminated)
         new_op = self._forecast_service.add_planned_operation(continuation)
-        self._matcher_cache.add_matcher(new_op)
 
         if new_op.id is not None:
             self._migrate_links_after_split(
@@ -319,6 +323,10 @@ class ManageTargetsUseCase:
                 split_date,
             )
             self._migrate_resolutions_after_split(operation_id, new_op.id, split_date)
+            new_op = self._move_iteration_amounts_after_split(
+                LinkType.PLANNED_OPERATION, original, new_op
+            )
+        self._matcher_cache.add_matcher(new_op)
 
         logger.info(
             "Split planned operation %d at %s, created new operation %d",
@@ -364,8 +372,8 @@ class ManageTargetsUseCase:
         )
 
         self._forecast_service.update_budget(terminated)
+        self._matcher_cache.add_matcher(terminated)
         new_budget = self._forecast_service.add_budget(continuation)
-        self._matcher_cache.add_matcher(new_budget)
 
         if new_budget.id is not None:
             self._migrate_links_after_split(
@@ -374,6 +382,10 @@ class ManageTargetsUseCase:
                 new_budget.id,
                 split_date,
             )
+            new_budget = self._move_iteration_amounts_after_split(
+                LinkType.BUDGET, original, new_budget
+            )
+        self._matcher_cache.add_matcher(new_budget)
 
         logger.info(
             "Split budget %d at %s, created new budget %d",
@@ -389,16 +401,19 @@ class ManageTargetsUseCase:
     ) -> PlannedOperation:
         """Stop a recurring planned operation on end_date, keeping its past.
 
-        Links and decisions on the iterations that remain are kept as they are,
-        without matching again: only those on the dropped iterations go.
+        Links, decisions and amounts on the iterations that remain are kept as they
+        are, without matching again: only those on the dropped iterations go.
 
         Raises:
             PlannedOperationNotFoundError: If the operation doesn't exist.
             ValueError: If the operation isn't periodic.
         """
         original = self._forecast_service.get_planned_operation_by_id(operation_id)
-        ended = self._forecast_service.update_planned_operation(
-            _ended_on(original, end_date)
+        ended = self._drop_orphan_iteration_amounts(
+            LinkType.PLANNED_OPERATION,
+            self._forecast_service.update_planned_operation(
+                _ended_on(original, end_date)
+            ),
         )
         self._matcher_cache.add_matcher(ended)
         self._drop_orphan_links(ended)
@@ -417,17 +432,115 @@ class ManageTargetsUseCase:
             ValueError: If the budget isn't periodic.
         """
         original = self._forecast_service.get_budget_by_id(budget_id)
-        ended = self._forecast_service.update_budget(_ended_on(original, end_date))
+        ended = self._drop_orphan_iteration_amounts(
+            LinkType.BUDGET,
+            self._forecast_service.update_budget(_ended_on(original, end_date)),
+        )
         self._matcher_cache.add_matcher(ended)
         self._drop_orphan_links(ended)
         logger.info("Ended budget %d on %s", budget_id, end_date)
         return ended
 
+    # -------------------------------------------------------------------------
+    # Iteration amounts
+    # -------------------------------------------------------------------------
+
+    def set_iteration_amount(
+        self,
+        target_type: LinkType,
+        target_id: TargetId,
+        iteration_date: IterationDate,
+        amount: Amount,
+    ) -> PlannedOperation | Budget:
+        """Give one iteration of a recurring target its own amount.
+
+        An amount equal to the usual one brings the usual amount back. Operations
+        not linked yet are matched again against the new amount; existing links
+        stay.
+
+        Raises:
+            PlannedOperationNotFoundError: If the planned operation doesn't exist.
+            BudgetNotFoundError: If the budget doesn't exist.
+            ValueError: If the target or the amount does not allow it.
+        """
+        target = self._get_target(target_type, target_id).with_iteration_amount(
+            iteration_date, amount
+        )
+        if iteration_date in target.iteration_amounts:
+            self._forecast_service.set_iteration_amount(
+                target_type, target_id, iteration_date, amount.value
+            )
+        else:
+            self._forecast_service.delete_iteration_amount(
+                target_type, target_id, iteration_date
+            )
+        self._matcher_cache.add_matcher(target)
+        self._operation_link_service.create_heuristic_links(
+            self._persistent_account.account.operations,
+            {MatcherKey(target_type, target_id): target.matcher},
+        )
+        return target
+
+    def _get_target(
+        self, target_type: LinkType, target_id: TargetId
+    ) -> PlannedOperation | Budget:
+        match target_type:
+            case LinkType.PLANNED_OPERATION:
+                return self._forecast_service.get_planned_operation_by_id(target_id)
+            case LinkType.BUDGET:
+                return self._forecast_service.get_budget_by_id(target_id)
+
+    def _drop_orphan_iteration_amounts(
+        self, target_type: LinkType, target: _Target
+    ) -> _Target:
+        """Forget the amounts the edited target no longer allows.
+
+        That is every amount of a target that became a one-off, the amounts of
+        iterations it no longer produces, and the budget amounts of the opposite
+        sign. Returns the target without them.
+        """
+        if target.id is None:
+            return target
+        kept = {}
+        for iteration_date, amount in target.iteration_amounts.items():
+            if _allows(target, iteration_date, amount):
+                kept[iteration_date] = amount
+            else:
+                self._forecast_service.delete_iteration_amount(
+                    target_type, target.id, iteration_date
+                )
+        if len(kept) == len(target.iteration_amounts):
+            return target
+        return target.replace(iteration_amounts=kept)
+
+    def _move_iteration_amounts_after_split(
+        self, target_type: LinkType, original: _Target, continuation: _Target
+    ) -> _Target:
+        """Move the amounts the continuation took over from the original's rows.
+
+        Returns the continuation without the amounts it does not produce, which
+        a new period can leave behind.
+        """
+        assert original.id is not None and continuation.id is not None
+        kept = {}
+        for iteration_date, amount in continuation.iteration_amounts.items():
+            self._forecast_service.delete_iteration_amount(
+                target_type, original.id, iteration_date
+            )
+            if continuation.produces_iteration(iteration_date):
+                self._forecast_service.set_iteration_amount(
+                    target_type, continuation.id, iteration_date, amount.value
+                )
+                kept[iteration_date] = amount
+        if len(kept) == len(continuation.iteration_amounts):
+            return continuation
+        return continuation.replace(iteration_amounts=kept)
+
     def _drop_orphan_links(self, target: PlannedOperation | Budget) -> None:
         """Delete the links, manual ones included, to iterations the target no
         longer produces."""
         for link in self._operation_link_service.load_links_for_target(target):
-            if not _produces_iteration(target, link.iteration_date):
+            if not target.produces_iteration(link.iteration_date):
                 self._operation_link_service.delete_link(link.operation_unique_id)
 
     def _drop_orphan_resolutions(self, op: PlannedOperation) -> None:
@@ -443,7 +556,7 @@ class ManageTargetsUseCase:
         ) in self._iteration_resolution_service.get_resolutions_for_planned_operation(
             op.id
         ):
-            if not _produces_iteration(op, resolution.iteration_date):
+            if not op.produces_iteration(resolution.iteration_date):
                 self._iteration_resolution_service.restore(
                     op.id, resolution.iteration_date
                 )

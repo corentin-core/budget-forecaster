@@ -1,7 +1,7 @@
 """Module to actualize a forecast with actual data."""
 import logging
 from datetime import date, timedelta
-from typing import Final, Iterable
+from typing import Final, Iterable, TypeVar
 
 from dateutil.relativedelta import relativedelta
 
@@ -29,6 +29,34 @@ from budget_forecaster.services.forecast.iteration_lifecycle import (
 )
 
 logger = logging.getLogger(__name__)
+
+_Target = TypeVar("_Target", PlannedOperation, Budget)
+
+
+def _resumed_at(target: _Target, start: date) -> _Target:
+    """The recurrence restarted on its iteration starting on start.
+
+    The new range counts its months from start, so a day-31 anchor drifts to the
+    30th and earlier: each iteration amount moves to the date its iteration now
+    has, pairing the iterations of both ranges in order.
+    """
+    resumed = target.date_range.replace(start_date=start)
+    if not target.iteration_amounts:
+        return target.replace(date_range=resumed)
+    last = max(target.iteration_amounts)
+    old_starts = (
+        dr.start_date
+        for dr in target.date_range.iterate_over_date_ranges(start)
+        if dr.start_date >= start
+    )
+    new_starts = (dr.start_date for dr in resumed.iterate_over_date_ranges())
+    amounts = {}
+    for old, new in zip(old_starts, new_starts):
+        if old > last:
+            break
+        if (amount := target.iteration_amounts.get(old)) is not None:
+            amounts[new] = amount
+    return target.replace(date_range=resumed, iteration_amounts=amounts)
 
 
 class ForecastActualizer:  # pylint: disable=too-few-public-methods
@@ -150,7 +178,11 @@ class ForecastActualizer:  # pylint: disable=too-few-public-methods
             return ()
 
         result: list[PlannedOperation] = [
-            planned_operation.replace(date_range=SingleDay(past.effective_date))
+            planned_operation.replace(
+                date_range=SingleDay(past.effective_date),
+                amount=Amount(past.amount, planned_operation.currency),
+                iteration_amounts={},
+            )
             for past in past_iterations
             if past.effective_date is not None
         ]
@@ -162,13 +194,7 @@ class ForecastActualizer:  # pylint: disable=too-few-public-methods
                 self._advance_floor(planned_operation)
             )
         ) is not None:
-            result.append(
-                planned_operation.replace(
-                    date_range=planned_operation.date_range.replace(
-                        start_date=next_dr.start_date
-                    )
-                )
-            )
+            result.append(_resumed_at(planned_operation, next_dr.start_date))
 
         logger.debug(
             "Planned op %s: %d unmatched past iteration(s), %d still counted",
@@ -247,11 +273,7 @@ class ForecastActualizer:  # pylint: disable=too-few-public-methods
                 next_dr := planned_operation.date_range.next_date_range(balance_date)
             ) is None:
                 return None
-            return planned_operation.replace(
-                date_range=planned_operation.date_range.replace(
-                    start_date=next_dr.start_date
-                )
-            )
+            return _resumed_at(planned_operation, next_dr.start_date)
 
         last_actualized_iteration = max(actualized_iterations)
 
@@ -262,11 +284,7 @@ class ForecastActualizer:  # pylint: disable=too-few-public-methods
         if next_dr is None:
             return None
 
-        return planned_operation.replace(
-            date_range=planned_operation.date_range.replace(
-                start_date=next_dr.start_date
-            )
-        )
+        return _resumed_at(planned_operation, next_dr.start_date)
 
     def _actualize_planned_operations(
         self, planned_operations: Iterable[PlannedOperation]
@@ -370,7 +388,13 @@ class ForecastActualizer:  # pylint: disable=too-few-public-methods
                 current_dr := budget.date_range.current_date_range(balance_date)
             ) is not None:
                 # create a budget for the current period and update it
-                current_budget = budget.replace(date_range=current_dr)
+                current_budget = budget.replace(
+                    date_range=current_dr,
+                    amount=Amount(
+                        budget.amount_of(current_dr.start_date), budget.currency
+                    ),
+                    iteration_amounts={},
+                )
                 iteration_date = current_dr.start_date
 
                 linked_op_ids = self._get_linked_operation_ids(
@@ -388,13 +412,7 @@ class ForecastActualizer:  # pylint: disable=too-few-public-methods
                     next_dr := budget.date_range.next_date_range(balance_date)
                 ) is not None:
                     # update renewable budget for the next period
-                    updated_budgets.append(
-                        budget.replace(
-                            date_range=budget.date_range.replace(
-                                start_date=next_dr.start_date
-                            )
-                        )
-                    )
+                    updated_budgets.append(_resumed_at(budget, next_dr.start_date))
                 continue
 
             if budget.date_range.is_future(balance_date):

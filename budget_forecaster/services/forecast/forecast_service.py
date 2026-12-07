@@ -16,6 +16,7 @@ from budget_forecaster.core.types import (
     BudgetColumn,
     BudgetId,
     Category,
+    IterationDate,
     LinkType,
     OperationId,
     PlannedOperationId,
@@ -485,6 +486,26 @@ class ForecastService:  # pylint: disable=too-many-public-methods
             op_id: ID of the planned operation to delete.
         """
         self._repository.delete_planned_operation(op_id)
+        self._invalidate_cache()
+
+    def set_iteration_amount(
+        self,
+        target_type: LinkType,
+        target_id: TargetId,
+        iteration_date: IterationDate,
+        amount: float,
+    ) -> None:
+        """Store the amount of one iteration of a planned operation or budget."""
+        self._repository.upsert_iteration_amount(
+            target_type, target_id, iteration_date, amount
+        )
+        self._invalidate_cache()
+
+    def delete_iteration_amount(
+        self, target_type: LinkType, target_id: TargetId, iteration_date: IterationDate
+    ) -> None:
+        """Bring back the usual amount for one iteration."""
+        self._repository.delete_iteration_amount(target_type, target_id, iteration_date)
         self._invalidate_cache()
 
     def compute_report(

@@ -1,16 +1,21 @@
 """Unit tests for the read-only view-model helpers."""
 
 from datetime import date, datetime
+from unittest.mock import MagicMock
 
 import pandas as pd
 import pytest
+from dateutil.relativedelta import relativedelta
 
 from budget_forecaster.core.amount import Amount
+from budget_forecaster.core.date_range import RecurringDay
 from budget_forecaster.core.types import Category
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
+from budget_forecaster.domain.operation.planned_operation import PlannedOperation
 from budget_forecaster.web.viewmodels import (
     Consumption,
     add_months,
+    build_operation_seed,
     build_planned_form_from_operation,
     consumption,
     month_to_date,
@@ -130,3 +135,29 @@ class TestPlannedFormFromOperation:
         form = build_planned_form_from_operation(_operation("PRLV SEPA 07/2026"))
         assert form.description == "PRLV SEPA 07/2026"
         assert form.keywords == ""
+
+
+def test_duplicate_hint_compares_with_the_occurrence_paid() -> None:
+    """1 000 paid on March 6 is March's rent, planned at 1 000."""
+    rent = PlannedOperation(
+        record_id=1,
+        description="Rent",
+        amount=Amount(-950.0),
+        category=Category.RENT,
+        date_range=RecurringDay(date(2025, 1, 5), relativedelta(months=1)),
+    ).with_iteration_amount(date(2025, 3, 5), Amount(-1000.0))
+    app = MagicMock()
+    app.get_link_for_operation.return_value = None
+    app.get_all_planned_operations.return_value = (rent,)
+    app.get_planned_operation_by_id.return_value = rent
+    payment = HistoricOperation(
+        unique_id=9,
+        description="RENT PAYMENT",
+        amount=Amount(-1000.0),
+        category=Category.RENT,
+        operation_date=date(2025, 3, 6),
+    )
+
+    seed = build_operation_seed(app, payment)
+
+    assert seed.duplicate is not None and seed.duplicate.target_id == 1

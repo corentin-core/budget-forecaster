@@ -111,10 +111,23 @@ erDiagram
         timestamp created_at
     }
 
+    iteration_amounts {
+        text target_type
+        int target_id
+        text iteration_date "the iteration's start date"
+        real amount
+    }
+
     operations ||--o| operation_links : "has (0..1)"
     planned_operations ||--o{ operation_links : "targeted by"
     budgets ||--o{ operation_links : "targeted by"
+    planned_operations ||--o{ iteration_amounts : "has"
+    budgets ||--o{ iteration_amounts : "has"
 ```
+
+The repository attaches the rows of `iteration_amounts` to each planned operation and
+budget it loads. Saving a target writes its own row only: its iteration amounts are
+written one at a time, through `upsert_iteration_amount` and `delete_iteration_amount`.
 
 ## Schema Migrations
 

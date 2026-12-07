@@ -48,6 +48,8 @@ class GapItem(NamedTuple):
     latest_paid: float | None = None
     """What paid the latest occurrence of a planned operation, even one after
     the window: the amount to plan from now on."""
+    latest_paid_on: IterationDate | None = None
+    """The date of that latest paid occurrence."""
 
     @property
     def gaps(self) -> tuple[float, ...]:
@@ -217,23 +219,26 @@ def compute_plan_gaps(
     )
 
 
-def _with_latest(item: GapItem, latest: dict[int, float]) -> GapItem:
+def _with_latest(
+    item: GapItem, latest: dict[int, tuple[IterationDate, float]]
+) -> GapItem:
     """A planned operation paid at another amount, with its latest payment."""
     if item.cause is not GapCause.OTHER_AMOUNT or item.target is None:
         return item
-    if item.target.id is None:
+    if item.target.id is None or item.target.id not in latest:
         return item
-    return item._replace(latest_paid=latest.get(item.target.id))
+    paid_on, paid = latest[item.target.id]
+    return item._replace(latest_paid=paid, latest_paid_on=paid_on)
 
 
-def _latest_payments(paid: _Paid) -> dict[int, float]:
-    """What paid the latest paid occurrence of each planned operation."""
+def _latest_payments(paid: _Paid) -> dict[int, tuple[IterationDate, float]]:
+    """The latest paid occurrence of each planned operation, and what paid it."""
     latest: dict[int, IterationDate] = {}
     for op_id, iteration in paid:
         if iteration > latest.get(op_id, date.min):
             latest[op_id] = iteration
     return {
-        op_id: sum(float(op.amount) for op in paid[op_id, iteration])
+        op_id: (iteration, sum(float(op.amount) for op in paid[op_id, iteration]))
         for op_id, iteration in latest.items()
     }
 
@@ -321,8 +326,8 @@ def _add_planned_operations(
             if day > month_end:
                 break
             if operations_paid := paid.pop((op_id, day), []):
-                _count_paid(gaps, planned_op, index, operations_paid)
-            else:
+                _count_paid(gaps, planned_op, day, index, operations_paid)
+            elif not planned_op.is_zero_iteration(day):
                 unpaid.append(day)
         moved = sorted(
             day
@@ -331,21 +336,24 @@ def _add_planned_operations(
         )
         for day in unpaid:
             if moved:
-                _count_paid(gaps, planned_op, index, paid.pop((op_id, moved.pop(0))))
+                _count_paid(
+                    gaps, planned_op, day, index, paid.pop((op_id, moved.pop(0)))
+                )
             else:
                 item = gaps.item(GapCause.NOT_PAID, planned_op.category, planned_op)
                 item.missed.append(day)
-                item.planned[index] += float(planned_op.amount)
+                item.planned[index] += planned_op.amount_of(day)
 
 
 def _count_paid(
     gaps: _Gaps,
     planned_op: PlannedOperation,
+    day: IterationDate,
     index: int,
     operations_paid: list[HistoricOperation],
 ) -> None:
     """Count one paid occurrence: its planned amount against what paid it."""
     item = gaps.item(GapCause.OTHER_AMOUNT, planned_op.category, planned_op)
-    item.planned[index] += float(planned_op.amount)
+    item.planned[index] += planned_op.amount_of(day)
     item.actual[index] += sum(float(op.amount) for op in operations_paid)
     item.operation_count += len(operations_paid)

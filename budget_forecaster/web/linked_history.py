@@ -165,12 +165,15 @@ def _planned_occurrences(
         for late in app.get_overdue_iterations()
         if late.planned_operation_id == planned.id
     }
-    amount = float(planned.amount)
     rows: list[Occurrence] = []
     for occurrence in planned.date_range.iterate_over_date_ranges(from_date=since):
         if (day := occurrence.start_date) < since:
             continue
         operations = linked.pop(day, [])
+        # An occurrence set to zero is not expected: only its operations show it.
+        if not operations and planned.is_zero_iteration(day):
+            continue
+        amount = planned.amount_of(day)
         if day > balance_date and not operations:
             rows.append(
                 _occurrence(day, format_date(day), OccurrenceState.UPCOMING, [], amount)
@@ -190,7 +193,13 @@ def _planned_occurrences(
         )
     # An occurrence the planned operation no longer has keeps its operations.
     rows.extend(
-        _occurrence(day, format_date(day), OccurrenceState.LINKED, operations, amount)
+        _occurrence(
+            day,
+            format_date(day),
+            OccurrenceState.LINKED,
+            operations,
+            planned.amount_of(day),
+        )
         for day, operations in linked.items()
         if day >= since
     )
@@ -202,7 +211,6 @@ def _budget_periods(
 ) -> list[Occurrence]:
     balance_date = app.balance_date
     linked = _linked_by_iteration(app, budget)
-    amount = float(budget.amount)
     rows: list[Occurrence] = []
     for period in budget.date_range.iterate_over_date_ranges(from_date=since):
         if period.start_date > balance_date:
@@ -222,13 +230,19 @@ def _budget_periods(
                 _period_label(period),
                 state,
                 operations,
-                amount,
+                budget.amount_of(period.start_date),
                 end=period.last_date,
             )
         )
     # A link left outside every period by a date change keeps its operations.
     rows.extend(
-        _occurrence(day, format_date(day), OccurrenceState.LINKED, operations, amount)
+        _occurrence(
+            day,
+            format_date(day),
+            OccurrenceState.LINKED,
+            operations,
+            budget.amount_of(day),
+        )
         for day, operations in linked.items()
         if day >= since
     )

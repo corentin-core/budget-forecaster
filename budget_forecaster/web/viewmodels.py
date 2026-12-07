@@ -464,7 +464,8 @@ def _duplicate_hint(
 
     A high score is not enough on its own: 70 of it goes to an amount and a date
     that any purchase near a monthly occurrence collects by coincidence. So the
-    category has to agree too, and the amount to be within the tolerance.
+    category has to agree too, and the amount to be within the tolerance of the
+    occurrence the payment falls on.
     """
     link = app.get_link_for_operation(operation.unique_id)
     for candidate in build_candidates(app, operation, "planned"):
@@ -473,7 +474,19 @@ def _duplicate_hint(
         if candidate.category_key != operation.category.name:
             continue
         target = app.get_planned_operation_by_id(candidate.target_id)
-        if amount_match(operation, target) is AmountMatch.OFF:
+        paid = target.date_range.current_date_range(
+            operation.operation_date,
+            approx_before=target.matcher.approximation_date_range,
+            approx_after=target.matcher.approximation_date_range,
+        )
+        if (
+            amount_match(
+                operation,
+                target,
+                iteration_date=paid.start_date if paid is not None else None,
+            )
+            is AmountMatch.OFF
+        ):
             continue
         return DuplicateHint(
             target_id=candidate.target_id,
@@ -740,6 +753,8 @@ def _next_own_iteration(op: PlannedOperation, after: date) -> date | None:
     occurrence that has already passed would be late again at once.
     """
     next_range = op.date_range.next_date_range(after)
+    while next_range is not None and op.is_zero_iteration(next_range.start_date):
+        next_range = op.date_range.next_date_range(next_range.start_date)
     return next_range.start_date if next_range is not None else None
 
 

@@ -95,7 +95,7 @@ def _occurs_on(app: ApplicationService, op_id: PlannedOperationId, day: date) ->
     planned = app.get_planned_operation_by_id(op_id)
     for occurrence in planned.date_range.iterate_over_date_ranges(from_date=day):
         if occurrence.start_date >= day:
-            return occurrence.start_date == day
+            return occurrence.start_date == day and not planned.is_zero_iteration(day)
     return False
 
 
@@ -132,7 +132,7 @@ def _find_unpaid(
         planned_operation_id=op_id,
         iteration_date=iteration_date,
         description=planned.description,
-        amount=float(planned.amount),
+        amount=planned.amount_of(iteration_date),
         currency=app.currency,
         days_overdue=(app.balance_date - iteration_date).days,
         counted_on=None,
@@ -279,7 +279,9 @@ async def create_link(
         operation = app.get_operation_by_id(int(submitted.get("operation_id", "")))
     except (ValueError, BudgetForecasterError) as exc:
         raise HTTPException(status_code=404) from exc
-    if (float(operation.amount) < 0) != (float(planned.amount) < 0):
+    if (float(operation.amount) < 0) != (
+        (planned.amount_of(parsed) or planned.amount) < 0
+    ):
         raise HTTPException(status_code=400, detail="opposite sign")
 
     app.create_manual_link(operation, planned, parsed)

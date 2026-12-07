@@ -196,7 +196,7 @@ rent paid on Jan 25 for the Feb iteration) appears in February's actual column. 
 operation linked to a budget counts in **its own month**, clamped into the budget period
 it is linked to, since a budget period is a window rather than a due date.
 
-What is left of a budget is computed over its whole period: the budget amount minus
+What is left of a budget is computed over its whole period: the period's amount minus
 everything linked to that period, never below zero. That amount is spread by days from
 the day after the balance date to the end of the period, as `ForecastActualizer` does. A
 period already over keeps its leftover spread over its whole span.

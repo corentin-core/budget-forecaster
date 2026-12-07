@@ -413,3 +413,36 @@ class RepositoryInterface(
             planned_operation_id: The planned operation the iteration belongs to.
             iteration_date: The iteration's own planned date.
         """
+
+    # Iteration amounts
+
+    @abstractmethod
+    def upsert_iteration_amount(
+        self,
+        target_type: LinkType,
+        target_id: TargetId,
+        iteration_date: IterationDate,
+        amount: float,
+    ) -> None:
+        """Store the amount of one iteration, replacing any previous one.
+
+        The target's own row is left as it is: its loaders attach these amounts.
+
+        Args:
+            target_type: The kind of target the iteration belongs to.
+            target_id: The planned operation or budget.
+            iteration_date: The iteration's start date.
+            amount: The amount, in the target's currency.
+        """
+
+    @abstractmethod
+    def delete_iteration_amount(
+        self, target_type: LinkType, target_id: TargetId, iteration_date: IterationDate
+    ) -> None:
+        """Delete the amount of one iteration, bringing back the usual amount.
+
+        Args:
+            target_type: The kind of target the iteration belongs to.
+            target_id: The planned operation or budget.
+            iteration_date: The iteration's start date.
+        """

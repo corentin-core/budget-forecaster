@@ -1,5 +1,6 @@
 """Module for the planned operation class."""
 
+from collections.abc import Mapping
 from datetime import date, timedelta
 from typing import Any
 
@@ -11,7 +12,7 @@ from budget_forecaster.core.date_range import (
     RecurringDay,
     SingleDay,
 )
-from budget_forecaster.core.types import Category, PlannedOperationId
+from budget_forecaster.core.types import Category, IterationDate, PlannedOperationId
 from budget_forecaster.domain.operation.operation_range import OperationRange
 from budget_forecaster.services.operation.operation_matcher import OperationMatcher
 
@@ -23,13 +24,14 @@ class PlannedOperation(OperationRange):
     A negative amount means an expense, a positive amount means an income.
     """
 
-    def __init__(
+    def __init__(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         self,
         record_id: PlannedOperationId | None,
         description: str,
         amount: Amount,
         category: Category,
         date_range: DateRangeInterface,
+        iteration_amounts: Mapping[IterationDate, Amount] | None = None,
     ):
         if not isinstance(date_range, (SingleDay, RecurringDay)):
             raise TypeError(
@@ -41,6 +43,7 @@ class PlannedOperation(OperationRange):
             amount=amount,
             category=category,
             date_range=date_range,
+            iteration_amounts=iteration_amounts,
         )
         self._id = record_id
         self._operation_matcher = OperationMatcher(operation_range=self)
@@ -91,7 +94,14 @@ class PlannedOperation(OperationRange):
 
         terminated_range, continuation_range = self.date_range.split_at(split_date)
 
-        terminated = self.replace(date_range=terminated_range)
+        terminated = self.replace(
+            date_range=terminated_range,
+            iteration_amounts={
+                day: value
+                for day, value in self.iteration_amounts.items()
+                if day < split_date
+            },
+        )
 
         amount = new_amount or Amount(self.amount, self.currency)
         dr = (
@@ -105,6 +115,11 @@ class PlannedOperation(OperationRange):
             amount=amount,
             category=self.category,
             date_range=dr,
+            iteration_amounts={
+                day: value
+                for day, value in self.iteration_amounts.items()
+                if day >= split_date
+            },
         ).set_matcher_params(
             description_hints=self.matcher.description_hints,
             approximation_date_range=self.matcher.approximation_date_range,
@@ -147,6 +162,7 @@ class PlannedOperation(OperationRange):
             amount=new_amount,
             category=new_category,
             date_range=new_date_range,
+            iteration_amounts=kwargs.get("iteration_amounts", self.iteration_amounts),
         ).set_matcher_params(
             description_hints=self.matcher.description_hints,
             approximation_date_range=self.matcher.approximation_date_range,
