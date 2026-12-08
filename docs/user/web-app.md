@@ -404,7 +404,7 @@ budgets will move. It proposes **Non catégorisé** by default.
 there and the automatic categorization only looks at them. A built-in category you never
 renamed follows the language of the app. A category you created or renamed shows the
 name you typed. Deleting a category that a built-in keyword rule points to turns that
-rule off: the payee's next operations stay uncategorized.
+rule off, so the payee's next operations stay uncategorized.
 
 ## Theme
 
