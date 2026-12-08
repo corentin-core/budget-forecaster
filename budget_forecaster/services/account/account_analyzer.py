@@ -473,6 +473,9 @@ class AccountAnalyzer:
     @staticmethod
     def _build_budget_forecast_df(budget_data: _BudgetData) -> pd.DataFrame:
         """Build the final MultiIndex DataFrame from accumulated data."""
+        if not budget_data:
+            return pd.DataFrame(columns=pd.MultiIndex.from_arrays([[], []]))
+
         df = pd.DataFrame.from_dict(
             {
                 (category, month): month_columns
