@@ -49,5 +49,11 @@
       </div>
     </div>
   </details>
+  {% if row.suggestion %}
+  {% with s=row.suggestion, link_url="/overdue/" ~ row.planned_operation_id ~ "/" ~ row.iteration_date ~ "/link",
+          iteration_date=row.iteration_date, currency=row.currency, return_to="/" %}
+  {% include "fragments/payment_suggestion.html" %}
+  {% endwith %}
+  {% endif %}
 </li>
 {% if oob_refresh %}{% include "fragments/margin_oob.html" %}{% endif %}

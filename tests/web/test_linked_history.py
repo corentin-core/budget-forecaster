@@ -71,6 +71,23 @@ class _FakeApp:  # pylint: disable=too-few-public-methods
         """The overdue occurrences given."""
         return self._overdue
 
+    def get_operations(self, criteria: object) -> tuple[HistoricOperation, ...]:
+        """Every operation given, whatever the filter."""
+        del criteria
+        return self.operations
+
+    def get_all_links(self) -> tuple[OperationLink, ...]:
+        """Every link given."""
+        return self._links
+
+    def get_all_budgets(self) -> tuple[Budget, ...]:
+        """No budget."""
+        return ()
+
+    def get_all_planned_operations(self) -> tuple[PlannedOperation, ...]:
+        """The rent, which every link points at."""
+        return (_rent(),)
+
 
 def _operation(op_id: int, day: date, amount: float) -> HistoricOperation:
     return HistoricOperation(
@@ -232,6 +249,24 @@ class TestPlannedOperation:
 
         assert history.months == MAX_HISTORY_MONTHS
         assert history.more_months is None
+
+    def test_an_early_payment_is_suggested_for_its_own_occurrence(self) -> None:
+        """September's rent paid early on August 30 is not offered for August."""
+        app = _FakeApp(
+            operations=(_operation(10, date(2026, 8, 30), -800.0),),
+            links=(),
+            overdue=(
+                _Overdue(1, date(2026, 8, 5), 46),
+                _Overdue(1, date(2026, 9, 5), 15),
+            ),
+        )
+        history = build_linked_history(app, _rent(), 2)  # type: ignore[arg-type]
+
+        suggested = {
+            o.start: o.suggestion and o.suggestion.operation_id
+            for o in history.occurrences
+        }
+        assert suggested == {date(2026, 9, 5): 10, date(2026, 8, 5): None}
 
 
 class TestUpcoming:

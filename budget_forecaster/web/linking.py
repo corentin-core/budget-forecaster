@@ -23,6 +23,7 @@ from budget_forecaster.services.forecast.iteration_lifecycle import LATE_HORIZON
 from budget_forecaster.services.operation.link_candidates import (
     CANDIDATE_WINDOW,
     AmountMatch,
+    best_iteration,
     rank_operations,
     rank_targets,
 )
@@ -281,6 +282,9 @@ class ExistingLink(NamedTuple):
     is_same_target: bool
     """The link already points at the planned operation being linked to."""
 
+    is_upcoming: bool
+    """The occurrence it pays is after the balance date, so it is not late yet."""
+
     counted: bool
     """Whether the forecast still expects this amount, so re-pointing frees it.
 
@@ -305,6 +309,9 @@ class OperationCandidate(NamedTuple):
 
     existing: ExistingLink | None
 
+    best_iteration: date | None
+    """The planned operation's occurrence this operation fits best."""
+
 
 def _existing_links(
     app: ApplicationService, target: PlannedOperation
@@ -328,6 +335,7 @@ def _existing_links(
             iteration_date=link.iteration_date,
             is_budget=is_budget,
             is_same_target=not is_budget and link.target_id == target.id,
+            is_upcoming=link.iteration_date > app.balance_date,
             counted=link.iteration_date >= floor,
         )
     return described
@@ -372,6 +380,7 @@ def build_operation_candidates(
             amount_match=scored.amount_match,
             reason=_reason(scored.amount_match),
             existing=links.get(scored.operation.unique_id),
+            best_iteration=best_iteration(scored.operation, target),
         )
         for scored in rank_operations(
             target, iteration_date, app.get_operations(criteria)
@@ -408,3 +417,40 @@ def filter_operation_candidates(
         pad_with_weak=False,
         searched=lambda c: (c.description, c.note or ""),
     )
+
+
+_SUGGESTION_MIN_SCORE = 70.0
+"""An exact amount on the day, or an amount and a category with the day a little off.
+
+Below it, an operation of the right amount ten days off already competes: in the
+demo, a 25 € grocery run would pass for a 25 € insurance premium.
+"""
+
+_SUGGESTION_LEAD = 10.0
+"""How far ahead of the next candidate the suggestion must be."""
+
+
+def suggest_operation(
+    candidates: tuple[OperationCandidate, ...], iteration_date: date
+) -> OperationCandidate | None:
+    """The candidate that most likely paid the iteration, or None if none stands out.
+
+    An operation that fits another occurrence of the same planned operation
+    better, or already pays one, is that occurrence's payment: it neither wins
+    nor competes. Without this, the rent paid a few days early for September
+    would be offered for a late August too.
+    """
+    eligible = [
+        c
+        for c in candidates
+        if c.best_iteration == iteration_date
+        and (c.existing is None or not c.existing.is_same_target)
+    ]
+    if not eligible:
+        return None
+    best = eligible[0]
+    if best.amount_match is AmountMatch.OFF or best.score < _SUGGESTION_MIN_SCORE:
+        return None
+    if len(eligible) > 1 and best.score - eligible[1].score < _SUGGESTION_LEAD:
+        return None
+    return best

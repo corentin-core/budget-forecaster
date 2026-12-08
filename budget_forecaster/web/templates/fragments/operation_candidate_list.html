@@ -3,6 +3,7 @@
   links: the undo is a trip through the ledger, and a linked candidate has a
   consequence to state first.
 #}
+{% from "macros/linking.html" import link_question with context %}
 {% set base = "/overdue/" ~ row.planned_operation_id ~ "/" ~ row.iteration_date %}
 <ul class="candidate-list">
   {% for c in candidates %}
@@ -35,21 +36,7 @@
       <input type="hidden" name="operation_id" value="{{ c.operation_id }}" />
       <input type="hidden" name="return_to" value="{{ return_to }}" />
       <span class="confirm-question">
-        {%- if not c.existing %}
-          {{ _("Count this operation for the {date} occurrence?").format(date=row.iteration_date | frdate) }}
-        {%- else %}
-          {%- if c.existing.is_budget %}
-            {{ _("{target} will stop counting this operation.").format(target=c.existing.target_name) }}
-          {%- elif c.existing.iteration_date > balance_date %}
-            {{ _("{target} goes back among the upcoming payments ({date}).").format(target=c.existing.target_name, date=c.existing.iteration_date | frdate) }}
-          {%- else %}
-            {{ _("{target} goes back overdue ({date} occurrence).").format(target=c.existing.target_name, date=c.existing.iteration_date | frdate) }}
-          {%- endif %}
-          {#- Only an occurrence the forecast still expects hands its amount back. #}
-          {%- if c.existing.counted %}
-            {{ _("{amount} becomes expected again.").format(amount=c.amount | abs | eur(currency)) }}
-          {%- endif %}
-        {%- endif %}
+        {{- link_question(c, row.iteration_date, currency) -}}
       </span>
       <button type="button" class="btn small" data-confirm-cancel>{{ _("Cancel") }}</button>
       <button type="submit" class="btn small primary">{{ _("Link") }}</button>

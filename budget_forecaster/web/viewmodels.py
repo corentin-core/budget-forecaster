@@ -45,7 +45,12 @@ from budget_forecaster.services.operation.link_candidates import (
     amount_match,
 )
 from budget_forecaster.web.forms import month_field
-from budget_forecaster.web.linking import build_candidates
+from budget_forecaster.web.linking import (
+    OperationCandidate,
+    build_candidates,
+    build_operation_candidates,
+    suggest_operation,
+)
 
 Target = Budget | PlannedOperation
 
@@ -849,6 +854,9 @@ class OverdueRow(NamedTuple):
     earliest_postpone: date
     """The floor of the date field: forward of the iteration, and of today."""
 
+    suggestion: OperationCandidate | None = None
+    """The operation that most likely paid it, offered for a one-tap link."""
+
 
 class OverdueCard(NamedTuple):
     """The overdue card's state, including why it may refuse to act."""
@@ -908,6 +916,10 @@ def build_overdue_card(
                 next_iteration=_next_own_iteration(op, max(balance_date, today)),
                 earliest_postpone=max(overdue.iteration_date, today)
                 + timedelta(days=1),
+                suggestion=suggest_operation(
+                    build_operation_candidates(app, op, overdue.iteration_date),
+                    overdue.iteration_date,
+                ),
             )
         )
     return OverdueCard(

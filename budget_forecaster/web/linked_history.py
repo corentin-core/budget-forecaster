@@ -25,6 +25,11 @@ from budget_forecaster.domain.operation.link_attribution import budget_period_st
 from budget_forecaster.domain.operation.planned_operation import PlannedOperation
 from budget_forecaster.services.application_service import ApplicationService
 from budget_forecaster.web.formatting import format_date, format_month
+from budget_forecaster.web.linking import (
+    OperationCandidate,
+    build_operation_candidates,
+    suggest_operation,
+)
 
 HISTORY_STEP_MONTHS = 6
 # Ten years, so a hand-typed URL cannot ask for an endless walk.
@@ -67,6 +72,7 @@ class Occurrence(NamedTuple):
     postponed_to: date | None
     days_late: int | None  # set while the Accueil card still lists it
     end: date | None  # the last day of a budget period, None otherwise
+    suggestion: OperationCandidate | None  # the likely payment of a late occurrence
 
 
 class LinkedHistory(NamedTuple):
@@ -127,6 +133,7 @@ def _occurrence(  # pylint: disable=too-many-arguments
     postponed_to: date | None = None,
     days_late: int | None = None,
     end: date | None = None,
+    suggestion: OperationCandidate | None = None,
 ) -> Occurrence:
     return Occurrence(
         start=start,
@@ -140,6 +147,7 @@ def _occurrence(  # pylint: disable=too-many-arguments
         postponed_to=postponed_to,
         days_late=days_late,
         end=end,
+        suggestion=suggestion,
     )
 
 
@@ -193,6 +201,13 @@ def _planned_occurrences(
                 planned,
                 postponed_to=decision.postponed_to if decision else None,
                 days_late=overdue.get(day),
+                suggestion=(
+                    suggest_operation(
+                        build_operation_candidates(app, planned, day), day
+                    )
+                    if day in overdue
+                    else None
+                ),
             )
         )
     # An occurrence the planned operation no longer has keeps its operations.
