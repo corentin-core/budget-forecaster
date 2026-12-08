@@ -12,6 +12,9 @@
         <span class="cand-desc">{{ c.description }}</span>
         <span class="cand-amount {{ 'positive' if c.amount > 0 else 'negative' }}">{{ c.amount | signed_eur(currency) }}</span>
       </span>
+      {% if c.note %}
+      <span class="op-note">{{ c.note }}</span>
+      {% endif %}
       <span class="cand-meta">
         {{ c.operation_date | frdate }} · {{ (c.score / 100) | pct }}
         {%- if c.reason %} · {{ c.reason }}{% endif %}

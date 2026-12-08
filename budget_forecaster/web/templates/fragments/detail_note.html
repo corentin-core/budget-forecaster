@@ -10,6 +10,6 @@
     <input type="text" class="detail-note" name="note" maxlength="{{ note_max }}"
            value="{{ operation.note or '' }}" placeholder="{{ _('Add a note') }}"
            aria-label="{{ _('Note') }}" />
-    {% if saved %}<span class="note-saved" role="status">{{ _("Saved") }}</span>{% endif %}
+    {% if saved %}<span class="note-saved" role="status">{{ _("Note saved") }}</span>{% endif %}
   </form>
 </dd>

@@ -2377,5 +2377,5 @@ msgstr "Note"
 msgid "Add a note"
 msgstr "Ajouter une note"
 
-msgid "Saved"
-msgstr "Enregistrée"
+msgid "Note saved"
+msgstr "Note enregistrée"

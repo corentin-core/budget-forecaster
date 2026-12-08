@@ -108,7 +108,7 @@ class Rankable(Protocol):
 _RankableT = TypeVar("_RankableT", bound=Rankable)
 
 
-def filter_candidates(
+def filter_candidates(  # pylint: disable=too-many-arguments
     candidates: tuple[_RankableT, ...],
     query: str,
     show_all: bool,
@@ -116,11 +116,12 @@ def filter_candidates(
     min_score: float = _MIN_SCORE,
     pad_with_weak: bool = True,
     keep: Callable[[_RankableT], bool] | None = None,
+    searched: Callable[[_RankableT], tuple[str, ...]] = lambda c: (c.description,),
 ) -> tuple[tuple[_RankableT, ...], int]:
     """Narrow the candidate list; return (shown, hidden_count).
 
-    A search matches on description, capped. Otherwise only strong matches show,
-    with the rest behind "show all".
+    A search matches on the searched texts, capped. Otherwise only strong matches
+    show, with the rest behind "show all".
 
     Args:
         candidates: The ranked candidates, best first.
@@ -129,10 +130,15 @@ def filter_candidates(
         min_score: The floor a candidate must clear to show by default.
         pad_with_weak: Fall back to the top few when too few clear the floor.
         keep: Shows a candidate whatever its score.
+        searched: The texts of a candidate a search looks in.
     """
     if query:
         needle = query.casefold()
-        matches = tuple(c for c in candidates if needle in c.description.casefold())
+        matches = tuple(
+            c
+            for c in candidates
+            if any(needle in text.casefold() for text in searched(c))
+        )
         return matches[:_SEARCH_CAP], max(0, len(matches) - _SEARCH_CAP)
     if show_all:
         return candidates, 0
@@ -290,6 +296,7 @@ class OperationCandidate(NamedTuple):
     operation_id: OperationId
     operation_date: date
     description: str
+    note: str | None
     amount: float
     score: float
     amount_match: AmountMatch
@@ -338,8 +345,8 @@ def build_operation_candidates(
         app: The application service.
         target: The planned operation the iteration belongs to.
         iteration_date: The iteration being linked, fixed by the caller.
-        query: A search text. Given one, every operation whose description
-            matches is considered, however far from the iteration it falls.
+        query: A search text. Given one, every operation whose description or
+            note matches is considered, however far from the iteration it falls.
 
     Returns:
         The candidates, best first, already-linked ones included so a
@@ -359,6 +366,7 @@ def build_operation_candidates(
             operation_id=scored.operation.unique_id,
             operation_date=scored.operation.operation_date,
             description=scored.operation.description,
+            note=scored.operation.note,
             amount=float(scored.operation.amount),
             score=scored.score,
             amount_match=scored.amount_match,
@@ -398,4 +406,5 @@ def filter_operation_candidates(
         keep=lambda c: c.amount_match is AmountMatch.EXACT,
         min_score=_MIN_OPERATION_SCORE,
         pad_with_weak=False,
+        searched=lambda c: (c.description, c.note or ""),
     )

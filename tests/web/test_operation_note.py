@@ -72,7 +72,7 @@ class TestNoteField:
 
         assert response.status_code == 200
         assert f'value="{_NOTE}"' in response.text
-        assert "Enregistrée" in response.text
+        assert "Note enregistrée" in response.text
         assert _stored_note(config_path, operation_id) == _NOTE
         assert f'value="{_NOTE}"' in client.get(f"/operations/{operation_id}").text
 
