@@ -19,13 +19,9 @@ MONTHS: tuple[int, ...] = tuple(range(1, 13))
 def period_takes_month_amounts(period: relativedelta) -> bool:
     """Whether a recurrence of this period can have a yearly profile.
 
-    That is a period of one month or less: a longer one has few iterations, and
-    each can take its own amount.
+    Only a monthly one: each month then has exactly one iteration.
     """
-    return period.years == 0 and (
-        (period.months == 0 and 0 < period.days <= 31)
-        or (period.months == 1 and period.days == 0)
-    )
+    return period == relativedelta(months=1)
 
 
 def takes_month_amounts(date_range: DateRangeInterface) -> bool:
@@ -232,7 +228,7 @@ class OperationRange(OperationRangeInterface):
             return
         if not takes_month_amounts(self._date_range):
             raise ValueError(
-                f"Only a recurrence of one month or less has a yearly profile: "
+                f"Only a monthly recurrence has a yearly profile: "
                 f"{self._description}"
             )
         if unknown := set(self._month_amounts) - set(MONTHS):

@@ -146,7 +146,15 @@ class Budget(OperationRange):
                 for day, value in self.iteration_amounts.items()
                 if day >= split_date
             },
-            month_amounts=self.month_amounts if takes_month_amounts(dr) else None,
+            month_amounts=(
+                {
+                    month: value
+                    for month, value in self.month_amounts.items()
+                    if value.value == 0 or (value.value < 0) == (amount.value < 0)
+                }
+                if takes_month_amounts(dr)
+                else None
+            ),
         ).set_matcher_params(
             description_hints=self.matcher.description_hints,
             approximation_date_range=self.matcher.approximation_date_range,

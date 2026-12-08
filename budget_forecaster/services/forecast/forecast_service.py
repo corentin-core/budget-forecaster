@@ -211,7 +211,9 @@ def _format_budget_periodicity(
 ) -> str:
     """Format the periodicity of a budget for display, including iteration dates."""
     info = _periodicity_info(budget.date_range)
-    amount_str = f"{abs(budget.amount):,.0f}"
+    period = budget.date_range.current_date_range(month_start)
+    amount = budget.amount_of(period.start_date) if period else budget.amount
+    amount_str = f"{abs(amount):,.0f}"
     dates = f"{month_start.strftime('%d/%m')}→{month_end.strftime('%d/%m')}"
     if info.unit:
         return f"{amount_str}/{info.unit} ({dates})"

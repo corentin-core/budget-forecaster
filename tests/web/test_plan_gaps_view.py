@@ -466,6 +466,24 @@ class TestFixes:
             is None
         )
 
+    def test_latest_payment_on_a_profiled_month_gets_no_fix(self) -> None:
+        """October has its own 40 in the profile: a new usual amount would not
+        change it."""
+        assert (
+            _fix_of(
+                _item(
+                    GapCause.OTHER_AMOUNT,
+                    (-85.0, -85.0, -85.0, -150.0),
+                    target=_electricity().replace(
+                        month_amounts={10: Amount(40.0, "EUR")}
+                    ),
+                    planned=(-85.0, -85.0, -85.0, 40.0),
+                    latest_paid=-150.0,
+                )._replace(latest_paid_on=date(2026, 10, 5))
+            )
+            is None
+        )
+
     def test_two_last_occurrences_unpaid_offers_to_end(self) -> None:
         """The edit page opens on its End button."""
         fix = _fix_of(

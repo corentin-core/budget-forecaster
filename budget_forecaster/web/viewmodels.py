@@ -323,7 +323,7 @@ class TargetFormView(NamedTuple):
     can_end: bool  # a running recurrence that the End button stops today
     has_occurrences: bool  # several occurrences, each of which can take an amount
     monthly: bool  # a recurrence of one month, whose occurrences read as months
-    takes_months: bool  # a recurrence short enough for a yearly profile
+    takes_months: bool  # a monthly recurrence, which takes a yearly profile
     month_amounts: tuple[MonthAmountField, ...]
     keywords: str
     approx_days: str
@@ -337,7 +337,8 @@ class TargetFormView(NamedTuple):
 
 
 def _amount_field(value: float) -> str:
-    return f"{float(value):g}"
+    # Cents kept, trailing zeros dropped: :g would round 12345.67 to 12345.7.
+    return f"{float(value):.2f}".rstrip("0").rstrip(".")
 
 
 def _duration_fields(rd: relativedelta | None) -> tuple[str, str]:

@@ -285,14 +285,13 @@ budget, the current period leaves the forecast too, although it has already star
 ended item then drops out of the "active only" list. To end an item on another date,
 fill **End date** instead.
 
-**Montant selon le mois**, on an item that recurs every month or more often, gives each
-calendar month its own amount, repeated every year. An empty month keeps the amount at
-the top of the form, and 0 means nothing that month: the canteen in July and August, or
-the month an electricity payment plan skips. A planned operation's month can have the
-other sign, such as the estimated refund of a yearly regularization; once the real
-amount is known, set it with **Montant…** on that year's occurrence. A budget's month
-keeps the sign of the budget. The months are dropped when the item stops recurring
-monthly or more often.
+**Montant selon le mois**, on an item that recurs every month, gives each calendar month
+its own amount, repeated every year. An empty month keeps the amount at the top of the
+form, and 0 means nothing that month: the canteen in July and August, or the month an
+electricity payment plan skips. A planned operation's month can have the other sign,
+such as the estimated refund of a yearly regularization; once the real amount is known,
+set it with **Montant…** on that year's occurrence. A budget's month keeps the sign of
+the budget. The months are dropped when the item stops recurring monthly.
 
 **Occurrences** opens a page of its own. **À venir** lists the next twelve occurrences,
 or periods for a budget, with their amount. **Passées** lists the operations the item

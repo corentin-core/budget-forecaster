@@ -18,6 +18,7 @@ from budget_forecaster.domain.operation.budget import Budget
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
 from budget_forecaster.domain.operation.operation_link import OperationLink
 from budget_forecaster.domain.operation.planned_operation import PlannedOperation
+from budget_forecaster.services.account.account_analyzer import AccountAnalyzer
 from budget_forecaster.services.account.account_forecaster import AccountForecaster
 from budget_forecaster.services.application_service import get_upcoming_iterations
 from budget_forecaster.services.forecast.forecast_actualizer import ForecastActualizer
@@ -203,3 +204,64 @@ class TestLateIterations:
             -40.0,
             IterationState.LATE,
         )
+
+
+class TestMonthView:
+    """The month view plans nothing for a zero month."""
+
+    def test_summer_months_plan_nothing(self) -> None:
+        """The canteen and a groceries budget off in August, the canteen in July too."""
+        groceries = _groceries().replace(
+            month_amounts={8: Amount(0.0), 12: Amount(-450.0)}
+        )
+        analyzer = AccountAnalyzer(
+            _account(date(2025, 5, 31)),
+            Forecast(operations=(_canteen(),), budgets=(groceries,)),
+        )
+
+        df = analyzer.compute_budget_forecast(date(2025, 6, 1), date(2025, 9, 1))
+
+        planned = {
+            (category, month): df.loc[str(category)][month]["TotalPlanned"]
+            for category in (Category.CHILDCARE, Category.GROCERIES)
+            for month in ("2025-06-01", "2025-07-01", "2025-08-01", "2025-09-01")
+        }
+        assert planned == {
+            (Category.CHILDCARE, "2025-06-01"): -60.0,
+            (Category.CHILDCARE, "2025-07-01"): 0.0,
+            (Category.CHILDCARE, "2025-08-01"): 0.0,
+            (Category.CHILDCARE, "2025-09-01"): -60.0,
+            (Category.GROCERIES, "2025-06-01"): -300.0,
+            (Category.GROCERIES, "2025-07-01"): -300.0,
+            (Category.GROCERIES, "2025-08-01"): 0.0,
+            (Category.GROCERIES, "2025-09-01"): -300.0,
+        }
+
+
+class TestZeroBudgetPeriod:
+    """A running budget period at zero forecasts nothing."""
+
+    def test_linked_refund_spends_nothing(self) -> None:
+        """A 50 EUR refund linked to an August at zero leaves the balance alone."""
+        refund = HistoricOperation(
+            unique_id=9,
+            description="REFUND",
+            amount=Amount(50.0),
+            category=Category.GROCERIES,
+            operation_date=date(2025, 8, 5),
+        )
+        link = OperationLink(
+            operation_unique_id=9,
+            target_type=LinkType.BUDGET,
+            target_id=3,
+            iteration_date=date(2025, 8, 1),
+        )
+        account = _account(date(2025, 8, 10), (refund,))
+        groceries = _groceries().replace(month_amounts={8: Amount(0.0)})
+        actualized = ForecastActualizer(account, (link,))(
+            Forecast(operations=(), budgets=(groceries,))
+        )
+
+        balance = AccountForecaster(account, actualized)(date(2025, 8, 31)).balance
+
+        assert balance == BALANCE

@@ -63,7 +63,7 @@ def _row(html: str, day: date) -> str:
 
 
 class TestEditForm:
-    """The form offers one field per month for a recurrence of a month or less."""
+    """The form offers one field per month for a monthly recurrence."""
 
     def test_monthly_target_shows_twelve_empty_months(self, client: TestClient) -> None:
         """The rent has no profile: twelve empty months, placeholders at -950."""
@@ -87,11 +87,11 @@ class TestEditForm:
         }
         assert " open" in _profile_tag(html)
 
-    def test_quarterly_target_keeps_no_profile(
+    def test_weekly_target_keeps_no_profile(
         self, client: TestClient, app: FastAPI
     ) -> None:
-        """Billed every three months, the canteen ignores the month fields."""
-        url = _create_canteen(client, _start(app), period_value="3", month_7="0")
+        """Paid every week, the canteen ignores the month fields."""
+        url = _create_canteen(client, _start(app), period_unit="weeks", month_7="0")
 
         html = client.get(url).text
 

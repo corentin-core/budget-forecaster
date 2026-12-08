@@ -20,8 +20,8 @@
     });
   });
 
-  // The yearly profile applies to a recurrence of one month or less, the rule
-  // of period_takes_month_amounts. An empty month shows the usual amount.
+  // The yearly profile applies to a monthly recurrence, the rule of
+  // period_takes_month_amounts. An empty month shows the usual amount.
   const profile = document.getElementById('month-profile');
   if (profile) {
     const form = profile.closest('form');
@@ -30,22 +30,11 @@
     const periodUnit = form.querySelector('[name="period_unit"]');
     const amount = form.querySelector('[name="amount"]');
     const months = profile.querySelectorAll('[data-month-amount]');
-    const isShort = function () {
-      const n = parseInt(periodValue.value, 10);
-      if (!(n > 0)) return false;
-      switch (periodUnit.value) {
-        case 'days':
-          return n <= 31;
-        case 'weeks':
-          return n <= 4;
-        case 'months':
-          return n === 1;
-        default:
-          return false;
-      }
+    const isMonthly = function () {
+      return periodUnit.value === 'months' && parseInt(periodValue.value, 10) === 1;
     };
     const syncProfile = function () {
-      const on = recurring.checked && isShort();
+      const on = recurring.checked && isMonthly();
       profile.hidden = !on;
       months.forEach(function (field) {
         field.disabled = !on;

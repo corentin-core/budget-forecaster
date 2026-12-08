@@ -332,7 +332,10 @@ class ForecastActualizer:  # pylint: disable=too-few-public-methods
             budget.category,
             len(linked_op_ids),
         )
-        updated_amount = budget.amount
+        if (updated_amount := budget.amount) == 0.0:
+            # Nothing to spend: no operation can be consumed against it, a refund
+            # included, whose sign the guard below cannot tell from zero.
+            return None
         operations_by_id = {op.unique_id: op for op in self._account.operations}
 
         for op_id in linked_op_ids:

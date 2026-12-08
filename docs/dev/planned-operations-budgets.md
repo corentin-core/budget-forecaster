@@ -146,16 +146,15 @@ The iteration amounts follow their target:
 Each iteration takes the amount of the month its start date falls in, every year. A
 month left out keeps the usual amount, and a zero month has no iteration, as above.
 
-- **Scope**: only a recurrence of one month or less takes a profile, as
-  `takes_month_amounts` decides: daily, weekly up to four weeks, or monthly. A longer
-  period has few iterations, and each can take its own amount. The constructor refuses a
-  profile on any other date range, so code that cuts one period out of a recurrence
-  passes `month_amounts={}`.
+- **Scope**: only a monthly recurrence takes a profile, as `takes_month_amounts`
+  decides, so each month has exactly one iteration. The constructor refuses a profile on
+  any other date range, so code that cuts one period out of a recurrence passes
+  `month_amounts={}`.
 - **Sign**: a budget's month keeps the budget's sign or is zero, for the same reason as
   a period's amount. A planned operation's month may have either sign.
 - **Storage**: the profile is part of the target. Saving the target replaces its rows in
   `month_amounts`, and the edit form sends all twelve months.
-- **Split**: both parts keep the profile, unless the new period is longer than a month.
+- **Split**: both parts keep the profile, unless the new period is not monthly.
 - **Resuming**: the profile is keyed by calendar month, so the actualizer restarting a
   recurrence after the balance date needs no remapping, unlike the iteration amounts.
 

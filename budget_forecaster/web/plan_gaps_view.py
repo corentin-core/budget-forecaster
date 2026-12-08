@@ -249,13 +249,17 @@ def _budget_fix(item: GapItem, budget: Budget, fix: _FixContext) -> GapFix | Non
 def _amount_fix(
     item: GapItem, planned_op: PlannedOperation, fix: _FixContext
 ) -> GapFix | None:
-    """Plan the amount the latest occurrence was paid, unless it was planned so."""
+    """Plan the amount the latest occurrence was paid, unless it was planned so.
+
+    A month of the yearly profile has its own amount, which a split of the usual
+    amount would not change.
+    """
     if not item.latest_paid:
         return None
     amount = round(item.latest_paid, 2)
-    if (
-        item.latest_paid_on is not None
-        and round(planned_op.amount_of(item.latest_paid_on), 2) == amount
+    if item.latest_paid_on is not None and (
+        round(planned_op.amount_of(item.latest_paid_on), 2) == amount
+        or item.latest_paid_on.month in planned_op.month_amounts
     ):
         return None
     label = _("Set the planned amount to {amount}").format(

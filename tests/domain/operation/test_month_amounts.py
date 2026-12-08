@@ -88,22 +88,6 @@ class TestAmountOf:
         """Nothing is expected in August."""
         assert _electricity().is_zero_iteration(date(2025, 8, 10))
 
-    def test_weekly_iteration_takes_the_month_it_starts_in(self) -> None:
-        """A week starting on July 31 is a July one, the next an August one."""
-        canteen = PlannedOperation(
-            record_id=3,
-            description="Canteen",
-            amount=Amount(-25.0),
-            category=Category.CHILDCARE,
-            date_range=RecurringDay(date(2025, 7, 3), relativedelta(weeks=1)),
-            month_amounts={AUGUST: Amount(0.0)},
-        )
-
-        assert (
-            canteen.amount_of(date(2025, 7, 31)),
-            canteen.amount_of(date(2025, 8, 7)),
-        ) == (-25.0, 0.0)
-
 
 class TestWithIterationAmount:
     """Setting an occurrence back to its month's amount forgets its own amount."""
@@ -128,29 +112,25 @@ class TestWithIterationAmount:
 
 
 class TestTakesMonthAmounts:
-    """Only a recurrence of one month or less takes a yearly profile."""
+    """Only a monthly recurrence takes a yearly profile."""
 
     @pytest.mark.parametrize(
         "date_range,expected",
         [
-            (RecurringDay(date(2025, 1, 1), relativedelta(days=1)), True),
-            (RecurringDay(date(2025, 1, 1), relativedelta(weeks=1)), True),
-            (RecurringDay(date(2025, 1, 1), relativedelta(weeks=4)), True),
-            (RecurringDay(date(2025, 1, 1), relativedelta(days=31)), True),
             (RecurringDay(date(2025, 1, 1), relativedelta(months=1)), True),
-            (RecurringDay(date(2025, 1, 1), relativedelta(weeks=5)), False),
+            (RecurringDay(date(2025, 1, 1), relativedelta(days=1)), False),
+            (RecurringDay(date(2025, 1, 1), relativedelta(weeks=1)), False),
+            (RecurringDay(date(2025, 1, 1), relativedelta(days=31)), False),
             (RecurringDay(date(2025, 1, 1), relativedelta(months=3)), False),
             (RecurringDay(date(2025, 1, 1), relativedelta(years=1)), False),
             (SingleDay(date(2025, 1, 1)), False),
             (DateRange(date(2025, 1, 1), relativedelta(months=1)), False),
         ],
         ids=[
+            "monthly",
             "daily",
             "weekly",
-            "four-weeks",
             "31-days",
-            "monthly",
-            "five-weeks",
             "quarterly",
             "yearly",
             "one-off",
@@ -158,13 +138,13 @@ class TestTakesMonthAmounts:
         ],
     )
     def test_period(self, date_range: DateRangeInterface, expected: bool) -> None:
-        """A longer period has few iterations, each of which can take an amount."""
+        """A month has exactly one iteration only on a monthly recurrence."""
         assert takes_month_amounts(date_range) is expected
 
-    def test_quarterly_profile_is_refused(self) -> None:
-        """A quarterly recurrence has no yearly profile."""
-        with pytest.raises(ValueError, match="one month or less"):
-            _electricity(period=relativedelta(months=3))
+    def test_weekly_profile_is_refused(self) -> None:
+        """A weekly recurrence has no yearly profile."""
+        with pytest.raises(ValueError, match="monthly recurrence"):
+            _electricity(period=relativedelta(weeks=1))
 
     def test_unknown_month_is_refused(self) -> None:
         """Months run from 1 to 12."""
@@ -215,6 +195,14 @@ class TestSplit:
         )
 
         assert continuation.month_amounts == {}
+
+    def test_budget_split_to_the_other_sign_keeps_the_zero_months(self) -> None:
+        """Turned into an income, the budget keeps August off but drops December."""
+        _, continuation = _groceries(
+            {AUGUST: Amount(0.0), 12: Amount(-450.0)}
+        ).split_at(date(2025, 6, 1), new_amount=Amount(100.0))
+
+        assert continuation.month_amounts == {AUGUST: Amount(0.0)}
 
     def test_budget_split_keeps_the_profile(self) -> None:
         """December stays dearer after the split."""
