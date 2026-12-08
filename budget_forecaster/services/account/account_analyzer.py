@@ -93,6 +93,7 @@ class AccountAnalyzer:
             balance_date=self._account.balance_date,
             start_date=start_date,
             end_date=end_date,
+            months_start=budget_start.replace(day=1),
             operations=self.compute_operations(start_date, end_date),
             forecast=self.compute_forecast(start_date, end_date),
             balance_evolution_per_day=self.compute_balance_evolution_per_day(

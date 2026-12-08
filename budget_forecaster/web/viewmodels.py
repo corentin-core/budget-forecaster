@@ -146,8 +146,8 @@ class MonthView(NamedTuple):
     """The month review: category rows, totals, navigation and margin."""
 
     month: date
-    prev_month: date
-    next_month: date
+    prev_month: date | None  # None on the first month the report covers
+    next_month: date | None  # None on the last one
     planned_expenses: tuple[CategoryRow, ...]
     planned_income: tuple[CategoryRow, ...]
     unforecasted: tuple[CategoryRow, ...]
@@ -235,6 +235,13 @@ def _side_totals(rows: list[CategoryRow], *, is_income: bool) -> _SideTotals:
     )
 
 
+def _neighbour(app: ApplicationService, month: date, delta: int) -> date | None:
+    """The month delta months away, None outside the months the report covers."""
+    neighbour = add_months(month, delta)
+    first, last = app.get_month_window() or (date.min, date.max)
+    return neighbour if first <= neighbour <= last else None
+
+
 def build_month_view(app: ApplicationService, month: date) -> MonthView:
     """Assemble the month review for the given first-of-month date."""
     summary = _find_summary(app.get_monthly_summary(), month)
@@ -256,8 +263,8 @@ def build_month_view(app: ApplicationService, month: date) -> MonthView:
 
     return MonthView(
         month=month,
-        prev_month=add_months(month, -1),
-        next_month=add_months(month, 1),
+        prev_month=_neighbour(app, month, -1),
+        next_month=_neighbour(app, month, 1),
         planned_expenses=planned_expenses,
         planned_income=planned_income,
         unforecasted=unforecasted,

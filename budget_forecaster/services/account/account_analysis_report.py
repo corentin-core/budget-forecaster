@@ -13,6 +13,8 @@ class AccountAnalysisReport(NamedTuple):
     balance_date: date
     start_date: date
     end_date: date
+    months_start: date
+    """The first day of the first month of the per-category monthly figures."""
     operations: pd.DataFrame
     forecast: pd.DataFrame
     balance_evolution_per_day: pd.DataFrame

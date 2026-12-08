@@ -152,6 +152,7 @@ def _app_with_entertainment(month: date) -> MagicMock:
             },
         )
     ]
+    app.get_month_window.return_value = (month, month)
     return app
 
 

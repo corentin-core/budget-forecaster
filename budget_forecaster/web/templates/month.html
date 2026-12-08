@@ -50,12 +50,21 @@
 {% endmacro %}
 
 {% block content %}
+{# Past either end of the forecast there is nothing to show: the arrow stays, greyed. #}
 <section class="month-nav"
-         data-prev-url="/month/{{ view.prev_month.strftime('%Y-%m') }}"
-         data-next-url="/month/{{ view.next_month.strftime('%Y-%m') }}">
+         {% if view.prev_month %}data-prev-url="/month/{{ view.prev_month.strftime('%Y-%m') }}"{% endif %}
+         {% if view.next_month %}data-next-url="/month/{{ view.next_month.strftime('%Y-%m') }}"{% endif %}>
+  {% if view.prev_month %}
   <a href="/month/{{ view.prev_month.strftime('%Y-%m') }}">‹</a>
+  {% else %}
+  <span class="nav-end" aria-disabled="true">‹</span>
+  {% endif %}
   <h1>{{ view.month | month_label }}</h1>
+  {% if view.next_month %}
   <a href="/month/{{ view.next_month.strftime('%Y-%m') }}">›</a>
+  {% else %}
+  <span class="nav-end" aria-disabled="true">›</span>
+  {% endif %}
 </section>
 
 {% if view.show_margin and view.margin %}
