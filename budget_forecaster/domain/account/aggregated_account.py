@@ -116,9 +116,10 @@ def _kept_api_op(
     The API source carries no category, so the file's is kept along with how it
     was set, including a file left uncategorized by hand; when the file is
     otherwise uncategorized, or the API op was categorized by hand, the API's
-    own category stands.
+    own category stands. The file's note is kept when the API op has none.
     """
-    if (
+    kept = api_op
+    if not (
         (
             file_op.category == Category.UNCATEGORIZED
             and not file_op.is_categorized_by_hand
@@ -129,10 +130,12 @@ def _kept_api_op(
             and file_op.category_source == api_op.category_source
         )
     ):
-        return api_op
-    return api_op.replace(
-        category=file_op.category, category_source=file_op.category_source
-    )
+        kept = kept.replace(
+            category=file_op.category, category_source=file_op.category_source
+        )
+    if api_op.note is None and file_op.note is not None:
+        kept = kept.replace(note=file_op.note)
+    return kept
 
 
 class _MergeResult(NamedTuple):
@@ -252,7 +255,7 @@ class AggregatedAccount:
             existing_op = replacements.get(match_index, existing[match_index])
             if existing_op.source_ref is not None:
                 # Existing op is the API record we keep; the incoming file copy
-                # only lends its category.
+                # only lends its category and note.
                 if (
                     kept := _kept_api_op(file_op=operation, api_op=existing_op)
                 ) is not existing_op:

@@ -112,9 +112,9 @@ in the Accueil upcoming list open the same page.
 did not recognize it, so the page lists the operations that could be it, best first,
 ranked by the same score the automatic matching uses. Each one shows its date, that
 score and a hint such as "même montant". A search box reaches operations well outside
-the dates around the occurrence, for when you remember the label but not the day, and
-weak matches stay behind a **Tout afficher** toggle. When nothing comes close the list
-says so rather than filling up with near-misses.
+the dates around the occurrence, for when you remember the label or the note but not the
+day, and weak matches stay behind a **Tout afficher** toggle. When nothing comes close
+the list says so rather than filling up with near-misses.
 
 An operation another budget or planned payment already counts is offered too — the
 matcher giving a payment to the wrong target is exactly the mistake this page exists to
@@ -218,6 +218,13 @@ payee, and applies it in one click.
 An operation's own page carries the same dropdown, on the Catégorie line. It is where
 you have the date, the amount and the link in front of you, so the category can be fixed
 there rather than by finding the row again in the ledger.
+
+On the Note line below it, you can write a few words of your own for a payment whose
+bank label is meaningless, such as a cheque that shows only its number. The note is
+saved when you leave the field or press Enter, and emptying the field removes it. The
+ledger shows the note in grey under the description, and its search box finds an
+operation by its note as well. The note stays when a later sync replaces a file
+operation with its copy from the bank.
 
 To categorize several at once, tick the rows you want. A bar appears at the bottom with
 a category picker; choose one and apply it to the whole selection. It starts on

@@ -72,6 +72,7 @@ erDiagram
         real amount
         text currency
         text source_ref "nullable dedup key"
+        text note "nullable, the user's own words"
     }
 
     planned_operations {
@@ -174,6 +175,9 @@ carries no category, so the surviving operation adopts the file's category and i
 source, unless the user categorized the API operation by hand; the file operation's link
 moves to the survivor, keeping the forecast's actual attributions without waiting for a
 link recompute.
+
+The surviving operation also keeps the file operation's note when it has none of its
+own.
 
 Version 10 applies the same collapse to duplicates already stored in existing databases.
 

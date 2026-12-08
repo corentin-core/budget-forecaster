@@ -12,6 +12,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from budget_forecaster.services.application_service import ApplicationService
+
 _DESCRIPTION = "Zzz unmatched insurance"
 
 
@@ -250,6 +252,19 @@ class TestSearch:
 
         assert found, f"searching {needle!r} should reach outside the window"
         assert set(found) - within, "the search should widen the candidate set"
+
+    def test_it_finds_an_operation_by_its_note(
+        self, client: TestClient, app: FastAPI, picker: Picker
+    ) -> None:
+        """A cheque named only by its note is found, and the note says why."""
+        service: ApplicationService = app.state.app_service
+        operation_id = max(op.unique_id for op in service.operations if op.amount < 0)
+        client.post(f"/operations/{operation_id}/note", data={"note": "Plombier"})
+
+        html = picker.list_fragment(q="plombier")
+
+        assert picker.candidate_ids(html) == [operation_id]
+        assert '<span class="op-note">Plombier</span>' in html
 
     def test_a_search_that_finds_nothing_says_so(self, picker: Picker) -> None:
         """Distinct from "nothing matches closely": the user asked for this."""

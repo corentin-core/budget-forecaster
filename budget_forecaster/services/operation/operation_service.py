@@ -47,7 +47,10 @@ class OperationFilter:  # pylint: disable=too-many-instance-attributes
     ) -> bool:
         """Check if an operation matches this filter."""
         if self.search_text:
-            if self.search_text.lower() not in operation.description.lower():
+            needle = self.search_text.lower()
+            if needle not in operation.description.lower() and needle not in (
+                (operation.note or "").lower()
+            ):
                 return False
 
         if self.category is not None and operation.category != self.category:
@@ -164,6 +167,7 @@ class OperationService:
         *,
         category: Category | None = None,
         description: str | None = None,
+        note: str | None = None,
     ) -> HistoricOperation:
         """Update an operation's fields.
 
@@ -171,6 +175,7 @@ class OperationService:
             operation_id: The ID of the operation to update.
             category: New category (if provided).
             description: New description (if provided).
+            note: New note (if provided); a blank one clears it.
 
         Returns:
             The updated operation.
@@ -187,6 +192,8 @@ class OperationService:
             kwargs["category_source"] = CategorySource.MANUAL
         if description is not None:
             kwargs["description"] = description
+        if note is not None:
+            kwargs["note"] = note.strip() or None
 
         if not kwargs:
             return operation

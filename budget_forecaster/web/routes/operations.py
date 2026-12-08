@@ -22,6 +22,7 @@ from budget_forecaster.web.rendering import render_template
 router = APIRouter()
 
 _PAGE_SIZE = 50
+_NOTE_MAX_LENGTH = 200
 
 
 class OperationRow(NamedTuple):
@@ -235,6 +236,7 @@ async def operation_detail(
         categories=sorted_categories(),
         currency=app.currency,
         return_to=_safe_back(return_to),
+        note_max=_NOTE_MAX_LENGTH,
     )
 
 
@@ -398,6 +400,28 @@ async def categorize_one(
         categories=sorted_categories(),
         currency=app.currency,
         query=_query(filters),
+    )
+
+
+@router.post("/operations/{operation_id}/note")
+async def set_note(
+    operation_id: int,
+    request: Request,
+    app: ApplicationService = Depends(get_app_service),
+) -> Response:
+    """Set or clear the note of an operation; swap back its note field."""
+    form = await request.form()
+    if len(note := str(form.get("note", ""))) > _NOTE_MAX_LENGTH:
+        return Response(status_code=400)
+    app.set_operation_note(operation_id, note)
+    app.save_operation_changes()
+    return render_template(
+        request,
+        "fragments/detail_note.html",
+        active="operations",
+        operation=app.get_operation_by_id(operation_id),
+        note_max=_NOTE_MAX_LENGTH,
+        saved=True,
     )
 
 

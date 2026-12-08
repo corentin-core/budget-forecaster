@@ -296,8 +296,8 @@ class SqliteRepository(RepositoryInterface):
         conn.executemany(
             """INSERT INTO operations
                (unique_id, account_id, description, category, date, amount, currency,
-                source_ref, category_source)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                source_ref, category_source, note)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             [
                 (
                     op.unique_id,
@@ -309,6 +309,7 @@ class SqliteRepository(RepositoryInterface):
                     op.currency,
                     op.source_ref,
                     op.category_source,
+                    op.note,
                 )
                 for op in operations
             ],
@@ -319,7 +320,7 @@ class SqliteRepository(RepositoryInterface):
         conn = self._get_connection()
         cursor = conn.execute(
             """SELECT unique_id, description, category, date, amount, currency,
-                      source_ref, category_source
+                      source_ref, category_source, note
                FROM operations WHERE account_id = ?
                ORDER BY date DESC""",
             (account_id,),
@@ -337,6 +338,7 @@ class SqliteRepository(RepositoryInterface):
                     if row["category_source"] is not None
                     else None
                 ),
+                note=row["note"],
             )
             for row in cursor.fetchall()
         ]
@@ -350,7 +352,7 @@ class SqliteRepository(RepositoryInterface):
         conn.execute(
             """UPDATE operations
                SET description = ?, category = ?, category_source = ?, date = ?,
-                   amount = ?, currency = ?
+                   amount = ?, currency = ?, note = ?
                WHERE unique_id = ?""",
             (
                 operation.description,
@@ -359,6 +361,7 @@ class SqliteRepository(RepositoryInterface):
                 operation.operation_date.isoformat(),
                 operation.amount,
                 operation.currency,
+                operation.note,
                 operation.unique_id,
             ),
         )

@@ -178,6 +178,30 @@ class TestSyncIntegration:
         coffee_ops = [op for op in account.operations if op.description == "COFFEE"]
         assert len(coffee_ops) == 1
 
+    def test_note_survives_reconciliation(self, repository: SqliteRepository) -> None:
+        """The note on a file op moves to the API op that replaces it, in storage."""
+        factory = HistoricOperationFactory(0)
+        cheque = factory.create_operation(
+            description="CHQ 4521873",
+            amount=Amount(-800.0, "EUR"),
+            category=Category.RENT,
+            operation_date=date(2026, 1, 2),
+            source_ref=None,
+        ).replace(note="Loyer de janvier")
+        _seed_account(repository, operations=(cheque,), balance_date=date(2026, 1, 1))
+        persistent_account = PersistentAccount(repository)
+        use_case, _ = _build_use_case(repository, persistent_account)
+
+        use_case.sync("acc-1")
+
+        account = PersistentAccount(repository).account
+        (rent,) = (op for op in account.operations if op.amount == -800.0)
+        assert (rent.description, rent.source_ref, rent.note) == (
+            "RENT",
+            "ref-rent",
+            "Loyer de janvier",
+        )
+
     def test_sync_creates_heuristic_links(self, repository: SqliteRepository) -> None:
         """A synced operation matching a planned operation gets linked."""
         # RENT (-800 on 2026-01-02) matches this monthly planned operation.
