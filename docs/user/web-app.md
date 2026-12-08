@@ -62,7 +62,7 @@ to start if neither source provides both secrets.
 | Budgets    | All budgets and planned operations, whatever month they fall in; create, edit, split, delete                 |
 | Opérations | The full ledger, searchable; **Filtrer** adds category, dates, "uncategorized", "to review" and "not linked" |
 | Tendances  | Balance evolution over time, gaps to plan of past months, and expense breakdown by category                  |
-| Réglages   | Bank connection and sync history, manual import, backups, the margin threshold, the theme                    |
+| Réglages   | Bank connection and sync history, manual import, categories, backups, the margin threshold, the theme        |
 
 Navigation is a bottom bar on phones and a left sidebar on wider screens, each tab with
 an icon.
@@ -388,6 +388,23 @@ message and nothing is imported.
 
 Keep the Swile export under its original name. The `.zip` is recognized by its
 `swile-export-YYYY-MM-DD.zip` name, so a renamed file is not accepted.
+
+## Categories
+
+Réglages opens a **Catégories** page that lists every category with the number of
+operations filed under it. Type a name at the top and press **Ajouter** to create one:
+it joins every category list straight away.
+
+Open a category to rename it or delete it. A rename changes the name everywhere, and the
+operations keep their category. **Supprimer…** asks which category takes over what was
+filed under the deleted one, and says how many operations, planned operations and
+budgets will move. It proposes **Non catégorisé** by default.
+
+**Non catégorisé** can be neither renamed nor deleted, because imported operations start
+there and the automatic categorization only looks at them. A built-in category you never
+renamed follows the language of the app. A category you created or renamed shows the
+name you typed. Deleting a category that a built-in keyword rule points to turns that
+rule off, so the payee's next operations stay uncategorized.
 
 ## Theme
 

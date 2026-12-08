@@ -126,6 +126,11 @@ erDiagram
         real amount
     }
 
+    categories {
+        text key PK "stored in the category columns"
+        text label "null: a built-in category shown with its translated name"
+    }
+
     operations ||--o| operation_links : "has (0..1)"
     planned_operations ||--o{ operation_links : "targeted by"
     budgets ||--o{ operation_links : "targeted by"
@@ -134,6 +139,10 @@ erDiagram
     planned_operations ||--o{ month_amounts : "has"
     budgets ||--o{ month_amounts : "has"
 ```
+
+The `categories` table lists the categories the user can pick. A category column holds a
+key of this table, so a rename only changes `label`. Deleting a category moves its
+operations, planned operations and budgets to another key in the same transaction.
 
 The repository attaches the rows of `iteration_amounts` and `month_amounts` to each
 planned operation and budget it loads. Saving a target writes its own row and replaces

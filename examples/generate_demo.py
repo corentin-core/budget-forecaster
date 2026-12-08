@@ -31,7 +31,12 @@ from budget_forecaster.core.date_range import (
     RecurringDateRange,
     RecurringDay,
 )
-from budget_forecaster.core.types import Category, CategorySource, LinkType
+from budget_forecaster.core.types import (
+    BUILTIN_CATEGORIES,
+    Category,
+    CategorySource,
+    LinkType,
+)
 from budget_forecaster.domain.account.account import Account
 from budget_forecaster.domain.operation.budget import Budget
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
@@ -890,6 +895,7 @@ def _as_user_categorized(
             tuple(op for op in user_ops if op.unique_id not in pending_ids) + pending,
             (),
             linked,
+            categories=BUILTIN_CATEGORIES,
         )
         if guess.category == category_of[guess.unique_id]
     }

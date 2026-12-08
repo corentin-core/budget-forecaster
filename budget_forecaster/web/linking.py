@@ -79,7 +79,7 @@ def build_candidates(
             target_id=scored.target_id,
             description=scored.target.description,
             amount=float(scored.target.amount),
-            category_key=scored.target.category.name,
+            category_key=scored.target.category,
             score=scored.score,
             reason=_reason(scored.amount_match),
         )

@@ -6,7 +6,11 @@ from unittest.mock import Mock
 from dateutil.relativedelta import relativedelta
 from fastapi.testclient import TestClient
 
-from budget_forecaster.core.types import Category
+from budget_forecaster.core.types import BUILTIN_CATEGORIES, Category
+from budget_forecaster.domain.category.category_catalog import (
+    CategoryCatalog,
+    CategoryEntry,
+)
 from budget_forecaster.web.routes.trends import (
     _DEFAULT_PERIOD,
     _OTHER_COLOR,
@@ -20,6 +24,8 @@ from budget_forecaster.web.routes.trends import (
     _sparkline,
     _x_ticks,
 )
+
+_CATALOG = CategoryCatalog(CategoryEntry(cat) for cat in BUILTIN_CATEGORIES)
 
 
 class TestBreakdownWindow:
@@ -52,7 +58,7 @@ class TestGroupedExpenses:
     def test_sorted_desc_above_threshold(self) -> None:
         """Categories above the threshold are returned largest-first, unfolded."""
         amounts = {Category.GROCERIES: 100.0, Category.RENT: 300.0}
-        entries = _grouped_expenses(amounts, 2.0)
+        entries = _grouped_expenses(amounts, 2.0, _CATALOG)
         assert [entry.amount for entry in entries] == [300.0, 100.0]
         assert all(entry.members == () for entry in entries)
 
@@ -64,7 +70,7 @@ class TestGroupedExpenses:
             Category.GROCERIES: 20.0,
             Category.CLOTHING: 20.0,
         }
-        entries = _grouped_expenses(amounts, 3.0)
+        entries = _grouped_expenses(amounts, 3.0, _CATALOG)
         assert len(entries) == 2
         other = entries[-1]
         assert other.amount == 40.0
@@ -73,21 +79,21 @@ class TestGroupedExpenses:
     def test_lonely_sub_threshold_stays_itself(self) -> None:
         """A single sub-threshold category is drawn as itself, not as 'Other'."""
         amounts = {Category.RENT: 980.0, Category.GROCERIES: 20.0}
-        entries = _grouped_expenses(amounts, 3.0)
+        entries = _grouped_expenses(amounts, 3.0, _CATALOG)
         assert [entry.amount for entry in entries] == [980.0, 20.0]
         assert all(entry.members == () for entry in entries)
 
     def test_real_other_always_folded(self) -> None:
         """The real OTHER category folds into 'Other', even above the threshold."""
         amounts = {Category.RENT: 500.0, Category.OTHER: 500.0}
-        entries = _grouped_expenses(amounts, 2.0)
+        entries = _grouped_expenses(amounts, 2.0, _CATALOG)
         assert len(entries) == 2
         assert entries[-1].amount == 500.0
         assert len(entries[-1].members) == 1
 
     def test_empty_when_no_expenses(self) -> None:
         """No expenses yields no entries."""
-        assert not _grouped_expenses({}, 2.0)
+        assert not _grouped_expenses({}, 2.0, _CATALOG)
 
 
 class TestSlices:

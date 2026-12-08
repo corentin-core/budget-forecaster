@@ -68,3 +68,7 @@ class MatcherCache:
         """Remove a matcher from the cache."""
         matchers = self.get_matchers()
         matchers.pop(key, None)
+
+    def clear(self) -> None:
+        """Drop every matcher, so the next access rebuilds them from storage."""
+        self._matchers = None

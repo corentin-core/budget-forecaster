@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon, back with context %}
+{% block title %}{{ _("Categories") }} — Budget Forecaster{% endblock %}
+
+{% block content %}
+<section class="card categories-page">
+  {{ back("/settings", _("Settings")) }}
+  <h1>{{ _("Categories") }}</h1>
+
+  {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/settings/categories" class="category-add">
+    <input type="text" name="name" value="{{ label }}" required maxlength="60"
+           placeholder="{{ _('New category') }}" aria-label="{{ _('New category') }}" />
+    <button type="submit" class="btn">{{ icon("add") }}{{ _("Add") }}</button>
+  </form>
+
+  <table class="review categories">
+    <thead>
+      <tr>
+        <th>{{ _("Name") }}</th>
+        <th class="num">{{ _("Operations") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      {% if row.editable %}
+      {% set url = "/settings/categories/" ~ row.key %}
+      <tr class="row-hover" tabindex="0" role="link" data-href="{{ url }}">
+        <td data-label="{{ _('Name') }}"><a href="{{ url }}">{{ row.key | category_name }}</a></td>
+      {% else %}
+      <tr>
+        <td data-label="{{ _('Name') }}">{{ row.key | category_name }}</td>
+      {% endif %}
+        <td class="num" data-label="{{ _('Operations') }}">{{ row.operations }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

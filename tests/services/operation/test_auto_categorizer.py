@@ -6,7 +6,7 @@ from dateutil.relativedelta import relativedelta
 
 from budget_forecaster.core.amount import Amount
 from budget_forecaster.core.date_range import RecurringDay
-from budget_forecaster.core.types import Category, CategorySource
+from budget_forecaster.core.types import BUILTIN_CATEGORIES, Category, CategorySource
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
 from budget_forecaster.domain.operation.planned_operation import PlannedOperation
 from budget_forecaster.services.operation.auto_categorizer import (
@@ -62,10 +62,11 @@ def _guesses(
     operations: tuple[HistoricOperation, ...],
     matchers: tuple[OperationMatcher, ...] = (),
     linked: dict[int, Category] | None = None,
+    categories: tuple[Category, ...] = BUILTIN_CATEGORIES,
 ) -> dict[int, tuple[Category, CategorySource | None]]:
     return {
         op.unique_id: (op.category, op.category_source)
-        for op in auto_categorize(operations, matchers, linked)
+        for op in auto_categorize(operations, matchers, linked, categories=categories)
     }
 
 
@@ -237,11 +238,50 @@ class TestRules:
 
     def test_matches_a_multi_word_keyword(self) -> None:
         """A keyword of several words matches them in sequence."""
-        assert rule_category("CB LEROY MERLIN DINAN") == Category.HOUSE_WORKS
+        assert (
+            rule_category("CB LEROY MERLIN DINAN", BUILTIN_CATEGORIES)
+            == Category.HOUSE_WORKS
+        )
 
     def test_does_not_match_inside_a_word(self) -> None:
         """ESSO does not fire on ESSONNE."""
-        assert rule_category("BOULANGERIE ESSONNE") is None
+        assert rule_category("BOULANGERIE ESSONNE", BUILTIN_CATEGORIES) is None
+
+
+class TestDeletedCategory:
+    """A category the user deleted is never given, and never kept."""
+
+    _WITHOUT_HOUSE_WORKS = tuple(
+        cat for cat in BUILTIN_CATEGORIES if cat != Category.HOUSE_WORKS
+    )
+
+    def test_rule_of_a_deleted_category_is_skipped(self) -> None:
+        """Leroy Merlin stays uncategorized once House works is deleted."""
+        operations = (_op(1, "CB LEROY MERLIN DINAN"),)
+
+        assert not _guesses(operations, categories=self._WITHOUT_HOUSE_WORKS)
+
+    def test_operation_under_a_deleted_category_goes_back_to_uncategorized(
+        self,
+    ) -> None:
+        """A bank file mapping to a deleted category files it as uncategorized."""
+        operations = (
+            _op(1, "VIR SEPA ACME", Category.HOUSE_WORKS, CategorySource.RULE),
+        )
+
+        assert _guesses(operations, categories=self._WITHOUT_HOUSE_WORKS) == {
+            1: (Category.UNCATEGORIZED, None)
+        }
+
+    def test_operation_under_a_deleted_category_is_guessed_again(self) -> None:
+        """Another source guesses it as it would an uncategorized operation."""
+        operations = (
+            _op(1, "CB CARREFOUR MARKET", Category.HOUSE_WORKS, CategorySource.RULE),
+        )
+
+        assert _guesses(operations, categories=self._WITHOUT_HOUSE_WORKS) == {
+            1: (Category.GROCERIES, CategorySource.RULE)
+        }
 
 
 class TestSuggestion:

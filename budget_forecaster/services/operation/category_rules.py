@@ -5,6 +5,7 @@ no rule. Keywords are label signatures and match whole words: ESSO does not
 fire on ESSONNE.
 """
 
+from collections.abc import Container
 from typing import Final, NamedTuple
 
 from budget_forecaster.core.types import Category
@@ -57,10 +58,17 @@ CATEGORY_RULES: Final[tuple[CategoryRule, ...]] = (
 )
 
 
-def rule_category(signature: str) -> Category | None:
-    """The category of the first rule whose keyword appears as whole words."""
+def rule_category(signature: str, categories: Container[Category]) -> Category | None:
+    """The category of the first rule whose keyword appears as whole words.
+
+    A rule whose category the user deleted is skipped.
+    """
     padded = f" {signature} "
     return next(
-        (rule.category for rule in CATEGORY_RULES if f" {rule.keyword} " in padded),
+        (
+            rule.category
+            for rule in CATEGORY_RULES
+            if f" {rule.keyword} " in padded and rule.category in categories
+        ),
         None,
     )

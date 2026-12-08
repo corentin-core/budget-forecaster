@@ -69,7 +69,7 @@ def _create_unmatched(
         data={
             "description": description,
             "amount": amount,
-            "category": "HOUSE_INSURANCE",
+            "category": "house_insurance",
             "start_date": iteration.isoformat(),
             "recurring": "yes",
             "period_value": "1",

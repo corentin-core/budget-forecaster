@@ -3,6 +3,7 @@
 import logging
 
 from budget_forecaster.core.types import LinkType, MatcherKey
+from budget_forecaster.domain.category.category_catalog import CategoryCatalog
 from budget_forecaster.infrastructure.persistence.persistent_account import (
     PersistentAccount,
 )
@@ -38,7 +39,10 @@ def categorize_pending_operations(
     }
     if not (
         categorized := auto_categorize(
-            persistent_account.account.operations, planned_matchers, linked_categories
+            persistent_account.account.operations,
+            planned_matchers,
+            linked_categories,
+            categories=CategoryCatalog(persistent_account.repository.get_categories()),
         )
     ):
         return 0

@@ -205,7 +205,7 @@ class TestPlannedFormFromOperation:
         )
         assert (form.description, form.keywords) == ("EDF", "EDF")
         assert form.amount == "-74.2"
-        assert form.category == "RENT"
+        assert form.category == Category.RENT
         assert form.start_date == "2026-07-29"
         assert form.recurring
         assert (form.period_value, form.period_unit) == ("1", "months")

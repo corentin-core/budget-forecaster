@@ -216,19 +216,19 @@ class TestReachingTheNamedTarget:
         self, client: TestClient
     ) -> None:
         """One click out, one click back to the same filtered ledger."""
-        row = self._linked_row(client, "category=RENT")
+        row = self._linked_row(client, "category=rent")
         found = re.search(r'class="link-tag" href="([^"]+)"', row)
         assert found, "the tag should be a link to its target"
         page = client.get(found.group(1).replace("&amp;", "&"))
         assert page.status_code == 200
-        assert 'href="/operations?category=RENT"' in page.text
+        assert 'href="/operations?category=rent"' in page.text
 
     def test_every_link_in_the_row_keeps_the_filters(self, client: TestClient) -> None:
         """A row's destinations all lead back where the row was read."""
-        row = self._linked_row(client, "category=RENT")
+        row = self._linked_row(client, "category=rent")
         returns = re.findall(r"return_to=([^\"&]+)", row)
         assert returns, "the row should carry return links"
-        assert set(returns) == {"/operations%3Fcategory%3DRENT"}
+        assert set(returns) == {"/operations%3Fcategory%3Drent"}
 
     def test_the_operation_detail_opens_the_target(self, client: TestClient) -> None:
         """The phone layout hides the ledger's link icon, so the detail page carries it."""
@@ -240,7 +240,7 @@ class TestReachingTheNamedTarget:
 
     def test_two_hops_out_come_back_two_hops_in(self, client: TestClient) -> None:
         """Ledger to operation to target, then back down the same nested path."""
-        row = self._linked_row(client, "category=RENT")
+        row = self._linked_row(client, "category=rent")
         to_operation = re.search(r'<a href="(/operations/\d+\?return_to=[^"]+)"', row)
         assert to_operation, "the row should link to the operation"
         operation_url = to_operation.group(1)
@@ -257,7 +257,7 @@ class TestReachingTheNamedTarget:
 
         again = client.get(back_to_operation.group(1))
         assert again.status_code == 200
-        assert '<p class="back"><a href="/operations?category=RENT">' in again.text
+        assert '<p class="back"><a href="/operations?category=rent">' in again.text
 
     def test_the_month_drilldown_opens_the_target(self, client: TestClient) -> None:
         """The drill-down keeps its row click while the tag gets its own target."""
