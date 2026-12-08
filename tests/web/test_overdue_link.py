@@ -633,3 +633,141 @@ class TestWayBack:
 
         assert "return_to=/trends" in page
         assert response.headers["location"] == "/trends"
+
+
+def _late_payment_with_its_operation(
+    client: TestClient, app: FastAPI, *, counted_by_a_budget: bool = False
+) -> tuple[Picker, int]:
+    """A late payment whose amount and day match one operation of the demo.
+
+    The operation is the largest expense of the late weeks that no planned
+    operation counts. The payment's category and keywords never match it, as
+    when the bank changed the label. The operation is then left unlinked, or
+    counted by a budget.
+    """
+    balance_date = app.state.app_service.balance_date
+    listing = client.get(
+        "/operations",
+        params={
+            "date_from": (balance_date - timedelta(days=29)).isoformat(),
+            "date_to": (balance_date - timedelta(days=7)).isoformat(),
+        },
+    ).text
+    expenses = []
+    for block in listing.split('<tr id="op-row-')[1:]:
+        amount = re.search(r'num negative"\s+data-label="Montant">([^<]+)<', block)
+        day = re.search(r'class="date" data-label="Date">([\d/]+)<', block)
+        operation_id = int(block[: block.find('"')])
+        if (
+            amount
+            and day
+            and not re.search(
+                r'<dd>\s*<a href="/targets/planned/',
+                client.get(f"/operations/{operation_id}").text,
+            )
+        ):
+            dd, mm, yyyy = day.group(1).split("/")
+            expenses.append(
+                (
+                    float(amount.group(1).split()[0].replace(",", ".")),
+                    date(int(yyyy), int(mm), int(dd)),
+                    operation_id,
+                )
+            )
+    assert expenses, "the demo data should hold expenses in the late weeks"
+    amount, day, operation_id = min(expenses)
+    client.post(f"/operations/{operation_id}/unlink", follow_redirects=False)
+    if counted_by_a_budget:
+        _link_via_operation(
+            client, operation_id, "budget", _a_budget_id(client), day.replace(day=1)
+        )
+    picker = _create_unmatched(
+        client,
+        app,
+        amount=f"{amount:.2f}",
+        description="Zzz renamed insurance",
+        days_before_balance=(balance_date - day).days,
+    )
+    return picker, operation_id
+
+
+def _suggestion(html: str, picker: Picker) -> str:
+    """The suggestion under one late payment, entities decoded, or ''."""
+    if (row := html.find(f'id="overdue-{picker.op_id}-{picker.iteration}"')) < 0:
+        row = html.find(f'id="occ-{picker.iteration}"')
+    assert row > 0, "the late payment should be listed"
+    end = html.find("</li>", row)
+    start = html.find('class="payment-suggestion"', row, end)
+    return html_module.unescape(html[start:end]) if start > 0 else ""
+
+
+class TestSuggestion:
+    """The likely payment shows under the late one, linked in one tap."""
+
+    @pytest.fixture(autouse=True)
+    def _any_lead(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Waive the lead over the next candidate, which tests/web/test_linking.py
+        covers: the demo's amounts are too close together to count on one."""
+        monkeypatch.setattr("budget_forecaster.web.linking._SUGGESTION_LEAD", 0.0)
+
+    def test_it_shows_on_the_card_with_date_label_and_amount(
+        self, client: TestClient, app: FastAPI
+    ) -> None:
+        """The operation is named the way the ledger names it."""
+        picker, operation_id = _late_payment_with_its_operation(client, app)
+        operation = html_module.unescape(client.get(f"/operations/{operation_id}").text)
+
+        block = _suggestion(client.get("/").text, picker)
+
+        assert f'name="operation_id" value="{operation_id}"' in block
+        assert f"{picker.iteration:%d/%m}" in block
+        label = re.search(r'class="desc">([^<]+)<', block)
+        assert label and label.group(1) in operation
+
+    def test_one_tap_links_it_and_the_row_leaves_the_card(
+        self, client: TestClient, app: FastAPI
+    ) -> None:
+        """No question for an operation nothing counts yet."""
+        picker, operation_id = _late_payment_with_its_operation(client, app)
+        block = _suggestion(client.get("/").text, picker)
+        assert "data-confirm" not in block
+        assert f'action="{picker.path}"' in block
+
+        response = picker.link(operation_id)
+
+        assert response.status_code == 303
+        assert picker.description not in _card(client)
+        assert _link_target(client, operation_id) == picker.description
+
+    def test_an_operation_another_target_counts_asks_first(
+        self, client: TestClient, app: FastAPI
+    ) -> None:
+        """Taking it from a budget says the budget stops counting it."""
+        picker, _ = _late_payment_with_its_operation(
+            client, app, counted_by_a_budget=True
+        )
+
+        block = _suggestion(client.get("/").text, picker)
+
+        assert "data-confirm-trigger" in block
+        assert "ne comptera plus cette opération" in block
+
+    def test_no_strong_candidate_no_suggestion(
+        self, client: TestClient, app: FastAPI
+    ) -> None:
+        """Nothing near the amount leaves "Lier…" as the way in."""
+        odd = _create_unmatched(client, app, amount="-3333.33", description="Zzz odd")
+
+        assert _suggestion(client.get("/").text, odd) == ""
+
+    def test_the_planned_operation_page_shows_it_too(
+        self, client: TestClient, app: FastAPI
+    ) -> None:
+        """The late occurrence on the history page offers the same link."""
+        picker, operation_id = _late_payment_with_its_operation(client, app)
+
+        page = client.get(f"/targets/planned/{picker.op_id}/history").text
+        block = _suggestion(page, picker)
+
+        assert f'name="operation_id" value="{operation_id}"' in block
+        assert f'action="{picker.path}"' in block

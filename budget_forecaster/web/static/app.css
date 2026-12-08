@@ -2888,6 +2888,52 @@ details[open] > .overdue-summary .overdue-caret::before {
   flex-wrap: wrap;
   gap: var(--sp-8);
 }
+/* The likely payment of a late occurrence: the operation as the linked ones
+   show, then its button, which takes the confirm question's place when asked. */
+.payment-suggestion {
+  margin-top: var(--sp-6);
+  padding: var(--sp-6) var(--sp-10);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+}
+.suggestion-label {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.suggestion-line {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--sp-4) var(--sp-12);
+  align-items: baseline;
+}
+.suggestion-line .date {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.suggestion-line .desc {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.suggestion-form {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--sp-8);
+}
+.suggestion-form .confirm-cluster:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--sp-8);
+}
+.suggestion-form .btn.small {
+  margin-top: 0;
+  padding: var(--sp-10) var(--sp-14);
+  font-size: var(--fs-sm);
+}
 .occ-usual {
   color: var(--muted);
   font-size: var(--fs-sm);

@@ -1,0 +1,28 @@
+{#
+  The operation that most likely paid a late occurrence, linked in one tap.
+  Only an operation another target counts asks first, since taking it away has
+  a consequence there. Expects s, link_url, iteration_date, currency, return_to.
+#}
+{% from "macros/linking.html" import link_question with context %}
+<div class="payment-suggestion">
+  <span class="suggestion-label">{{ _("Paid by this one?") }}</span>
+  <div class="suggestion-line">
+    <span class="date">{{ s.operation_date | frdate }}</span>
+    <span class="desc">{{ s.description }}</span>
+    <span class="num {{ 'positive' if s.amount > 0 else 'negative' }}">{{ s.amount | signed_eur(currency) }}</span>
+    <form method="post" action="{{ link_url }}" class="suggestion-form"{{ ' data-confirm' | safe if s.existing }}>
+      <input type="hidden" name="operation_id" value="{{ s.operation_id }}" />
+      <input type="hidden" name="return_to" value="{{ return_to }}" />
+      {% if s.existing %}
+      <button type="button" class="btn small primary" data-confirm-trigger>{{ _("Link") }}</button>
+      <span class="confirm-cluster" hidden>
+        <span class="confirm-question">{{- link_question(s, iteration_date, currency) -}}</span>
+        <button type="button" class="btn small" data-confirm-cancel>{{ _("Cancel") }}</button>
+        <button type="submit" class="btn small primary">{{ _("Link") }}</button>
+      </span>
+      {% else %}
+      <button type="submit" class="btn small primary">{{ _("Link") }}</button>
+      {% endif %}
+    </form>
+  </div>
+</div>

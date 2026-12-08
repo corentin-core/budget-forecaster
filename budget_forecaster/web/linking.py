@@ -281,6 +281,9 @@ class ExistingLink(NamedTuple):
     is_same_target: bool
     """The link already points at the planned operation being linked to."""
 
+    is_upcoming: bool
+    """The occurrence it pays is after the balance date, so it is not late yet."""
+
     counted: bool
     """Whether the forecast still expects this amount, so re-pointing frees it.
 
@@ -328,6 +331,7 @@ def _existing_links(
             iteration_date=link.iteration_date,
             is_budget=is_budget,
             is_same_target=not is_budget and link.target_id == target.id,
+            is_upcoming=link.iteration_date > app.balance_date,
             counted=link.iteration_date >= floor,
         )
     return described
@@ -408,3 +412,35 @@ def filter_operation_candidates(
         pad_with_weak=False,
         searched=lambda c: (c.description, c.note or ""),
     )
+
+
+_SUGGESTION_MIN_SCORE = 70.0
+"""The score of an amount and a date both within the target's tolerances.
+
+Below it, an operation of the right amount ten days off already competes: in the
+demo, a 25 € grocery run would pass for a 25 € insurance premium.
+"""
+
+_SUGGESTION_LEAD = 10.0
+"""How far ahead of the next candidate the suggestion must be."""
+
+
+def suggest_operation(
+    candidates: tuple[OperationCandidate, ...],
+) -> OperationCandidate | None:
+    """The candidate that most likely paid the iteration, or None if none stands out.
+
+    An operation that already pays another occurrence of the same planned
+    operation is no candidate: it is that occurrence's payment.
+    """
+    eligible = [
+        c for c in candidates if c.existing is None or not c.existing.is_same_target
+    ]
+    if not eligible:
+        return None
+    best = eligible[0]
+    if best.amount_match is AmountMatch.OFF or best.score < _SUGGESTION_MIN_SCORE:
+        return None
+    if len(eligible) > 1 and best.score - eligible[1].score < _SUGGESTION_LEAD:
+        return None
+    return best

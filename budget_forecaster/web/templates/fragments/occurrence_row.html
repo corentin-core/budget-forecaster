@@ -97,6 +97,12 @@
   </div>
   {{ usual_line(amount_shown) }}
   {{ operation_lines() }}
+  {% if occ.suggestion and not editing %}
+  {% with s=occ.suggestion, link_url="/overdue/" ~ form.target_id ~ "/" ~ occ.start ~ "/link",
+          iteration_date=occ.start, return_to=here %}
+  {% include "fragments/payment_suggestion.html" %}
+  {% endwith %}
+  {% endif %}
   {{ actions() }}
   {% else %}
   {# A budget period holds many operations: only the running one is open. #}

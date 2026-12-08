@@ -219,7 +219,6 @@ def _picker_context(
         "candidates": shown,
         "hidden_count": hidden,
         "query": asked.query,
-        "balance_date": app.balance_date,
         "currency": app.currency,
         "return_to": _safe_back(asked.return_to),
     }

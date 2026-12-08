@@ -71,6 +71,23 @@ class _FakeApp:  # pylint: disable=too-few-public-methods
         """The overdue occurrences given."""
         return self._overdue
 
+    def get_operations(self, criteria: object) -> tuple[HistoricOperation, ...]:
+        """Every operation given, whatever the filter."""
+        del criteria
+        return self.operations
+
+    def get_all_links(self) -> tuple[OperationLink, ...]:
+        """Every link given."""
+        return self._links
+
+    def get_all_budgets(self) -> tuple[Budget, ...]:
+        """No budget."""
+        return ()
+
+    def get_all_planned_operations(self) -> tuple[PlannedOperation, ...]:
+        """The rent, which every link points at."""
+        return (_rent(),)
+
 
 def _operation(op_id: int, day: date, amount: float) -> HistoricOperation:
     return HistoricOperation(

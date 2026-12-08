@@ -1572,6 +1572,9 @@ msgstr "Supprimer ?"
 msgid "Link…"
 msgstr "Lier…"
 
+msgid "Paid by this one?"
+msgstr "Payé par celle-ci ?"
+
 
 msgid "Matching (advanced)"
 msgstr "Correspondance (avancé)"
