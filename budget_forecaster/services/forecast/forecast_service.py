@@ -559,6 +559,12 @@ class ForecastService:  # pylint: disable=too-many-public-methods
         """Get the last computed report."""
         return self._report
 
+    def get_month_window(self) -> tuple[date, date] | None:
+        """The first and last month the monthly summaries cover, None before a report."""
+        if self._report is None:
+            return None
+        return self._report.months_start, self._report.end_date.replace(day=1)
+
     @property
     def margin_threshold(self) -> float:
         """The margin threshold from settings (default 0)."""

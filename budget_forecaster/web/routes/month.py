@@ -37,6 +37,10 @@ async def month_view(
     """Render the month review for a yyyy-mm path segment."""
     if (parsed := _parse_month(month)) is None:
         return RedirectResponse(url="/month", status_code=307)
+    if (window := app.get_month_window()) is not None:
+        first, last = window
+        if (nearest := min(max(parsed, first), last)) != parsed:
+            return RedirectResponse(url=f"/month/{nearest:%Y-%m}", status_code=307)
     return render_template(
         request,
         "month.html",

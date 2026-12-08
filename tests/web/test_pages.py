@@ -367,3 +367,59 @@ class TestTheRowIsTheClickTarget:
         assert rows, "the demo home should list upcoming items"
         for attributes in rows:
             assert ("row-hover" in attributes) == ("data-href" in attributes)
+
+
+class TestMonthWindow:
+    """The month view offers only the months the report has figures for."""
+
+    @pytest.fixture(name="window")
+    def window_fixture(self, client: TestClient, app: FastAPI) -> tuple[date, date]:
+        """The first and last month of the report, once the app has started."""
+        del client
+        window = app.state.app_service.get_month_window()
+        assert window, "the started app should hold a report"
+        return window
+
+    @staticmethod
+    def _nav(html: str) -> str:
+        start = html.find('<section class="month-nav"')
+        return html[start : html.find("</section>", start)]
+
+    def test_the_last_month_has_no_next_arrow(
+        self, client: TestClient, window: tuple[date, date]
+    ) -> None:
+        """The next arrow is greyed out, and swiping has nowhere to go."""
+        last = window[1]
+        nav = self._nav(client.get(f"/month/{last:%Y-%m}").text)
+
+        assert "data-next-url" not in nav
+        assert 'aria-disabled="true">›' in nav
+        assert "data-prev-url" in nav
+
+    def test_the_first_month_has_no_previous_arrow(
+        self, client: TestClient, window: tuple[date, date]
+    ) -> None:
+        """The previous arrow is greyed out, and swiping has nowhere to go."""
+        first = window[0]
+        nav = self._nav(client.get(f"/month/{first:%Y-%m}").text)
+
+        assert "data-prev-url" not in nav
+        assert 'aria-disabled="true">‹' in nav
+        assert "data-next-url" in nav
+
+    @pytest.mark.parametrize("side", ["before", "after"])
+    def test_a_month_outside_redirects_to_the_nearest_bound(
+        self, client: TestClient, window: tuple[date, date], side: str
+    ) -> None:
+        """A bookmark or a typed URL never shows an empty page."""
+        first, last = window
+        month, nearest = (
+            (date(first.year - 2, first.month, 1), first)
+            if side == "before"
+            else (date(last.year + 2, last.month, 1), last)
+        )
+
+        response = client.get(f"/month/{month:%Y-%m}", follow_redirects=False)
+
+        assert response.status_code == 307
+        assert response.headers["location"] == f"/month/{nearest:%Y-%m}"

@@ -664,6 +664,10 @@ class ApplicationService:  # pylint: disable=too-many-instance-attributes,too-ma
         """Get monthly summary from the last computed report."""
         return self._forecast_service.get_monthly_summary()
 
+    def get_month_window(self) -> tuple[date, date] | None:
+        """The first and last month the monthly summaries cover, None before a report."""
+        return self._forecast_service.get_month_window()
+
     def get_category_detail(self, category: str, month: date) -> CategoryDetail:
         """Get detailed breakdown for a category in a given month.
 

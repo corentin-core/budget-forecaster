@@ -1,7 +1,7 @@
 // Swipe left/right on the Month view to move to the next/previous month.
 (function () {
   'use strict';
-  var nav = document.querySelector('.month-nav[data-prev-url]');
+  var nav = document.querySelector('.month-nav');
   if (!nav) return;
 
   var startX = 0;

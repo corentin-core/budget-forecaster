@@ -576,10 +576,14 @@ a:focus-visible {
   font-size: var(--fs-md);
   margin: 0;
 }
-.month-nav a {
+.month-nav a,
+.month-nav .nav-end {
   color: var(--accent);
   font-size: var(--fs-lg);
   padding: 0 var(--sp-12);
+}
+.month-nav .nav-end {
+  color: var(--border);
 }
 
 /* --- Tables --- */

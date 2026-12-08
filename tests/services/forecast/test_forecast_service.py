@@ -478,6 +478,22 @@ class TestComputeReport:
         }
 
 
+class TestGetMonthWindow:
+    """Tests for get_month_window method."""
+
+    def test_none_before_a_report(self, service: ForecastService) -> None:
+        """No report, no window."""
+        assert service.get_month_window() is None
+
+    def test_from_the_reviewed_months_to_the_report_end(
+        self, service: ForecastService
+    ) -> None:
+        """The window opens 12 months before the balance month, not at start_date."""
+        service.compute_report(start_date=date(2025, 1, 1), end_date=date(2025, 12, 31))
+
+        assert service.get_month_window() == (date(2024, 1, 1), date(2025, 12, 1))
+
+
 class TestGetBalanceEvolutionSummary:
     """Tests for get_balance_evolution_summary method."""
 
