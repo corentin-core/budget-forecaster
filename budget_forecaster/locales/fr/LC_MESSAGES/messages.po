@@ -1231,23 +1231,11 @@ msgstr "Lien créé avec l'opération source"
 msgid "Analytics"
 msgstr "Statistiques"
 
-msgid "Balance evolution"
-msgstr "Évolution du solde"
-
-msgid "Expense breakdown"
-msgstr "Répartition des dépenses"
-
 msgid "No expense data for this period"
 msgstr "Aucune donnée de dépense pour cette période"
 
 msgid "Period: {} — {} ({} months) — monthly average"
 msgstr "Période : {} — {} ({} mois) — moyenne mensuelle"
-
-msgid "Total"
-msgstr "Total"
-
-msgid "Other"
-msgstr "Autres"
 
 msgid "Y"
 msgstr "A"
