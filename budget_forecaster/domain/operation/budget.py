@@ -10,7 +10,10 @@ from dateutil.relativedelta import relativedelta
 from budget_forecaster.core.amount import Amount
 from budget_forecaster.core.date_range import DateRangeInterface, RecurringDateRange
 from budget_forecaster.core.types import BudgetId, Category, IterationDate
-from budget_forecaster.domain.operation.operation_range import OperationRange
+from budget_forecaster.domain.operation.operation_range import (
+    OperationRange,
+    takes_month_amounts,
+)
 from budget_forecaster.services.operation.operation_matcher import OperationMatcher
 
 
@@ -28,8 +31,11 @@ class Budget(OperationRange):
         category: Category,
         date_range: DateRangeInterface,
         iteration_amounts: Mapping[IterationDate, Amount] | None = None,
+        month_amounts: Mapping[int, Amount] | None = None,
     ):
-        super().__init__(description, amount, category, date_range, iteration_amounts)
+        super().__init__(
+            description, amount, category, date_range, iteration_amounts, month_amounts
+        )
         self._id = record_id
         self._operation_matcher = OperationMatcher(operation_range=self)
         # Only operations strictly in the budget date range will be considered
@@ -70,6 +76,15 @@ class Budget(OperationRange):
             raise ValueError(
                 f"A period of {self.description} must keep the budget's sign"
             )
+
+    def _check_month_amounts(self) -> None:
+        super()._check_month_amounts()
+        # Same reason as for the amount of a period.
+        for month, amount in self.month_amounts.items():
+            if amount.value != 0 and (amount.value < 0) != (self.amount < 0):
+                raise ValueError(
+                    f"Month {month} of {self.description} must keep the budget's sign"
+                )
 
     def split_at(
         self,
@@ -131,6 +146,7 @@ class Budget(OperationRange):
                 for day, value in self.iteration_amounts.items()
                 if day >= split_date
             },
+            month_amounts=self.month_amounts if takes_month_amounts(dr) else None,
         ).set_matcher_params(
             description_hints=self.matcher.description_hints,
             approximation_date_range=self.matcher.approximation_date_range,
@@ -173,6 +189,7 @@ class Budget(OperationRange):
             category=new_category,
             date_range=new_date_range,
             iteration_amounts=kwargs.get("iteration_amounts", self.iteration_amounts),
+            month_amounts=kwargs.get("month_amounts", self.month_amounts),
         ).set_matcher_params(
             description_hints=self.matcher.description_hints,
             approximation_date_range=self.matcher.approximation_date_range,

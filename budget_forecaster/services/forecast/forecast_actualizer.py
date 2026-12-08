@@ -182,6 +182,7 @@ class ForecastActualizer:  # pylint: disable=too-few-public-methods
                 date_range=SingleDay(past.effective_date),
                 amount=Amount(past.amount, planned_operation.currency),
                 iteration_amounts={},
+                month_amounts={},
             )
             for past in past_iterations
             if past.effective_date is not None
@@ -394,6 +395,7 @@ class ForecastActualizer:  # pylint: disable=too-few-public-methods
                         budget.amount_of(current_dr.start_date), budget.currency
                     ),
                     iteration_amounts={},
+                    month_amounts={},
                 )
                 iteration_date = current_dr.start_date
 

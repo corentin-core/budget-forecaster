@@ -13,7 +13,10 @@ from budget_forecaster.core.date_range import (
     SingleDay,
 )
 from budget_forecaster.core.types import Category, IterationDate, PlannedOperationId
-from budget_forecaster.domain.operation.operation_range import OperationRange
+from budget_forecaster.domain.operation.operation_range import (
+    OperationRange,
+    takes_month_amounts,
+)
 from budget_forecaster.services.operation.operation_matcher import OperationMatcher
 
 
@@ -32,6 +35,7 @@ class PlannedOperation(OperationRange):
         category: Category,
         date_range: DateRangeInterface,
         iteration_amounts: Mapping[IterationDate, Amount] | None = None,
+        month_amounts: Mapping[int, Amount] | None = None,
     ):
         if not isinstance(date_range, (SingleDay, RecurringDay)):
             raise TypeError(
@@ -44,6 +48,7 @@ class PlannedOperation(OperationRange):
             category=category,
             date_range=date_range,
             iteration_amounts=iteration_amounts,
+            month_amounts=month_amounts,
         )
         self._id = record_id
         self._operation_matcher = OperationMatcher(operation_range=self)
@@ -120,6 +125,7 @@ class PlannedOperation(OperationRange):
                 for day, value in self.iteration_amounts.items()
                 if day >= split_date
             },
+            month_amounts=self.month_amounts if takes_month_amounts(dr) else None,
         ).set_matcher_params(
             description_hints=self.matcher.description_hints,
             approximation_date_range=self.matcher.approximation_date_range,
@@ -163,6 +169,7 @@ class PlannedOperation(OperationRange):
             category=new_category,
             date_range=new_date_range,
             iteration_amounts=kwargs.get("iteration_amounts", self.iteration_amounts),
+            month_amounts=kwargs.get("month_amounts", self.month_amounts),
         ).set_matcher_params(
             description_hints=self.matcher.description_hints,
             approximation_date_range=self.matcher.approximation_date_range,

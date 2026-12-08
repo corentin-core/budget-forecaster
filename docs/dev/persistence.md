@@ -118,16 +118,26 @@ erDiagram
         real amount
     }
 
+    month_amounts {
+        text target_type
+        int target_id
+        int month "1 for January"
+        real amount
+    }
+
     operations ||--o| operation_links : "has (0..1)"
     planned_operations ||--o{ operation_links : "targeted by"
     budgets ||--o{ operation_links : "targeted by"
     planned_operations ||--o{ iteration_amounts : "has"
     budgets ||--o{ iteration_amounts : "has"
+    planned_operations ||--o{ month_amounts : "has"
+    budgets ||--o{ month_amounts : "has"
 ```
 
-The repository attaches the rows of `iteration_amounts` to each planned operation and
-budget it loads. Saving a target writes its own row only: its iteration amounts are
-written one at a time, through `upsert_iteration_amount` and `delete_iteration_amount`.
+The repository attaches the rows of `iteration_amounts` and `month_amounts` to each
+planned operation and budget it loads. Saving a target writes its own row and replaces
+its yearly profile in `month_amounts`. Its iteration amounts are written one at a time,
+through `upsert_iteration_amount` and `delete_iteration_amount`.
 
 ## Schema Migrations
 
