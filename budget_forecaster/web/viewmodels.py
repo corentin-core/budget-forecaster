@@ -107,7 +107,8 @@ def consumption(
     else:
         bad = over
     # A refund outside the plan lowers spending: only extra spending counts.
-    unplanned = max(0.0, (actual - linked_actual) * (1 if planned > 0 else -1))
+    # Income beside the plan is no spending, it draws nothing.
+    unplanned = 0.0 if is_income else max(0.0, linked_actual - actual)
     return Consumption(
         ratio=ratio, over=over, bad=bad, unplanned_ratio=unplanned / abs(planned)
     )

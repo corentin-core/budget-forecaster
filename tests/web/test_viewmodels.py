@@ -120,6 +120,11 @@ class TestConsumption:
         result = consumption(-10.0, -20.0, -40.0, is_income=False)
         assert result is not None and result.unplanned_width == 0.0
 
+    def test_unplanned_income_draws_nothing(self) -> None:
+        """A bonus beside the planned salary is not spending to review."""
+        result = consumption(2300.0, 2000.0, 2000.0, is_income=True)
+        assert result is not None and result.unplanned_width == 0.0
+
     def test_segments_shrink_together_past_the_full_bar(self) -> None:
         """A paid plan plus extra spending keeps both segments visible."""
         result = consumption(-150.0, -100.0, -100.0, is_income=False)
