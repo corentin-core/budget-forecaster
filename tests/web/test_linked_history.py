@@ -250,6 +250,24 @@ class TestPlannedOperation:
         assert history.months == MAX_HISTORY_MONTHS
         assert history.more_months is None
 
+    def test_an_early_payment_is_suggested_for_its_own_occurrence(self) -> None:
+        """September's rent paid early on August 30 is not offered for August."""
+        app = _FakeApp(
+            operations=(_operation(10, date(2026, 8, 30), -800.0),),
+            links=(),
+            overdue=(
+                _Overdue(1, date(2026, 8, 5), 46),
+                _Overdue(1, date(2026, 9, 5), 15),
+            ),
+        )
+        history = build_linked_history(app, _rent(), 2)  # type: ignore[arg-type]
+
+        suggested = {
+            o.start: o.suggestion and o.suggestion.operation_id
+            for o in history.occurrences
+        }
+        assert suggested == {date(2026, 9, 5): 10, date(2026, 8, 5): None}
+
 
 class TestUpcoming:
     """The next occurrences or periods after the balance date, soonest first."""

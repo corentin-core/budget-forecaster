@@ -97,6 +97,15 @@ def best_score(
     return _best_occurrence(operation, target, window).score
 
 
+def best_iteration(
+    operation: HistoricOperation,
+    target: Target,
+    window: timedelta = CANDIDATE_WINDOW,
+) -> date | None:
+    """The target's occurrence within window that the operation fits best."""
+    return _best_occurrence(operation, target, window).iteration_date
+
+
 class _BestOccurrence(NamedTuple):
     score: float
     iteration_date: date | None

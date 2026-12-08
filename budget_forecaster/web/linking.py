@@ -23,6 +23,7 @@ from budget_forecaster.services.forecast.iteration_lifecycle import LATE_HORIZON
 from budget_forecaster.services.operation.link_candidates import (
     CANDIDATE_WINDOW,
     AmountMatch,
+    best_iteration,
     rank_operations,
     rank_targets,
 )
@@ -308,6 +309,9 @@ class OperationCandidate(NamedTuple):
 
     existing: ExistingLink | None
 
+    best_iteration: date | None
+    """The planned operation's occurrence this operation fits best."""
+
 
 def _existing_links(
     app: ApplicationService, target: PlannedOperation
@@ -376,6 +380,7 @@ def build_operation_candidates(
             amount_match=scored.amount_match,
             reason=_reason(scored.amount_match),
             existing=links.get(scored.operation.unique_id),
+            best_iteration=best_iteration(scored.operation, target),
         )
         for scored in rank_operations(
             target, iteration_date, app.get_operations(criteria)
@@ -415,7 +420,7 @@ def filter_operation_candidates(
 
 
 _SUGGESTION_MIN_SCORE = 70.0
-"""The score of an amount and a date both within the target's tolerances.
+"""An exact amount on the day, or an amount and a category with the day a little off.
 
 Below it, an operation of the right amount ten days off already competes: in the
 demo, a 25 € grocery run would pass for a 25 € insurance premium.
@@ -426,15 +431,20 @@ _SUGGESTION_LEAD = 10.0
 
 
 def suggest_operation(
-    candidates: tuple[OperationCandidate, ...],
+    candidates: tuple[OperationCandidate, ...], iteration_date: date
 ) -> OperationCandidate | None:
     """The candidate that most likely paid the iteration, or None if none stands out.
 
-    An operation that already pays another occurrence of the same planned
-    operation is no candidate: it is that occurrence's payment.
+    An operation that fits another occurrence of the same planned operation
+    better, or already pays one, is that occurrence's payment: it neither wins
+    nor competes. Without this, the rent paid a few days early for September
+    would be offered for a late August too.
     """
     eligible = [
-        c for c in candidates if c.existing is None or not c.existing.is_same_target
+        c
+        for c in candidates
+        if c.best_iteration == iteration_date
+        and (c.existing is None or not c.existing.is_same_target)
     ]
     if not eligible:
         return None

@@ -917,7 +917,8 @@ def build_overdue_card(
                 earliest_postpone=max(overdue.iteration_date, today)
                 + timedelta(days=1),
                 suggestion=suggest_operation(
-                    build_operation_candidates(app, op, overdue.iteration_date)
+                    build_operation_candidates(app, op, overdue.iteration_date),
+                    overdue.iteration_date,
                 ),
             )
         )

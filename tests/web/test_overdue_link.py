@@ -61,6 +61,7 @@ def _create_unmatched(
     amount: str,
     description: str = _DESCRIPTION,
     days_before_balance: int = 7,
+    category: str = "house_insurance",
 ) -> Picker:
     """Create a monthly payment whose iterations nothing will ever match."""
     iteration = app.state.app_service.balance_date - timedelta(days=days_before_balance)
@@ -69,7 +70,7 @@ def _create_unmatched(
         data={
             "description": description,
             "amount": amount,
-            "category": "house_insurance",
+            "category": category,
             "start_date": iteration.isoformat(),
             "recurring": "yes",
             "period_value": "1",
@@ -640,10 +641,11 @@ def _late_payment_with_its_operation(
 ) -> tuple[Picker, int]:
     """A late payment whose amount and day match one operation of the demo.
 
-    The operation is the largest expense of the late weeks that no planned
-    operation counts. The payment's category and keywords never match it, as
-    when the bank changed the label. The operation is then left unlinked, or
-    counted by a budget.
+    The operation is the largest categorized expense of the late weeks that no
+    planned operation counts. The payment takes its category, which puts it
+    clear of the other candidates, but keywords that never match it, as when the
+    bank changed the label. The operation is then left unlinked, or counted by a
+    budget.
     """
     balance_date = app.state.app_service.balance_date
     listing = client.get(
@@ -657,10 +659,12 @@ def _late_payment_with_its_operation(
     for block in listing.split('<tr id="op-row-')[1:]:
         amount = re.search(r'num negative"\s+data-label="Montant">([^<]+)<', block)
         day = re.search(r'class="date" data-label="Date">([\d/]+)<', block)
+        category = re.search(r'<option value="(\w+)" selected', block)
         operation_id = int(block[: block.find('"')])
         if (
             amount
             and day
+            and category
             and not re.search(
                 r'<dd>\s*<a href="/targets/planned/',
                 client.get(f"/operations/{operation_id}").text,
@@ -672,10 +676,11 @@ def _late_payment_with_its_operation(
                     float(amount.group(1).split()[0].replace(",", ".")),
                     date(int(yyyy), int(mm), int(dd)),
                     operation_id,
+                    category.group(1),
                 )
             )
     assert expenses, "the demo data should hold expenses in the late weeks"
-    amount, day, operation_id = min(expenses)
+    amount, day, operation_id, category = min(expenses)
     client.post(f"/operations/{operation_id}/unlink", follow_redirects=False)
     if counted_by_a_budget:
         _link_via_operation(
@@ -687,6 +692,7 @@ def _late_payment_with_its_operation(
         amount=f"{amount:.2f}",
         description="Zzz renamed insurance",
         days_before_balance=(balance_date - day).days,
+        category=category,
     )
     return picker, operation_id
 
@@ -703,12 +709,6 @@ def _suggestion(html: str, picker: Picker) -> str:
 
 class TestSuggestion:
     """The likely payment shows under the late one, linked in one tap."""
-
-    @pytest.fixture(autouse=True)
-    def _any_lead(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Waive the lead over the next candidate, which tests/web/test_linking.py
-        covers: the demo's amounts are too close together to count on one."""
-        monkeypatch.setattr("budget_forecaster.web.linking._SUGGESTION_LEAD", 0.0)
 
     def test_it_shows_on_the_card_with_date_label_and_amount(
         self, client: TestClient, app: FastAPI

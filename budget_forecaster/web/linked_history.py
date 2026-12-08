@@ -202,7 +202,9 @@ def _planned_occurrences(
                 postponed_to=decision.postponed_to if decision else None,
                 days_late=overdue.get(day),
                 suggestion=(
-                    suggest_operation(build_operation_candidates(app, planned, day))
+                    suggest_operation(
+                        build_operation_candidates(app, planned, day), day
+                    )
                     if day in overdue
                     else None
                 ),
