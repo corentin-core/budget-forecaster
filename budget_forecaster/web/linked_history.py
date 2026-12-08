@@ -62,7 +62,7 @@ class Occurrence(NamedTuple):
     operations: tuple[LinkedOperation, ...]
     total: float
     planned: float
-    usual: float  # the target's amount, which planned replaces when they differ
+    usual: float  # the amount without its own, which planned replaces when they differ
     consumed: float  # what went the budget's way, never negative
     postponed_to: date | None
     days_late: int | None  # set while the Accueil card still lists it
@@ -135,7 +135,7 @@ def _occurrence(  # pylint: disable=too-many-arguments
         operations=tuple(operations),
         total=(total := sum(op.amount for op in operations)),
         planned=(planned := target.amount_of(start)),
-        usual=target.amount,
+        usual=target.usual_amount_of(start),
         consumed=max(0.0, total if planned > 0 else -total),
         postponed_to=postponed_to,
         days_late=days_late,

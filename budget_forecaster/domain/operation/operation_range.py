@@ -6,9 +6,29 @@ from functools import total_ordering
 from types import MappingProxyType
 from typing import Any, Self, cast
 
+from dateutil.relativedelta import relativedelta
+
 from budget_forecaster.core.amount import Amount
 from budget_forecaster.core.date_range import DateRangeInterface, RecurringDateRange
 from budget_forecaster.core.types import Category, IterationDate
+
+MONTHS: tuple[int, ...] = tuple(range(1, 13))
+"""The calendar months a yearly profile gives an amount to."""
+
+
+def period_takes_month_amounts(period: relativedelta) -> bool:
+    """Whether a recurrence of this period can have a yearly profile.
+
+    Only a monthly one: each month then has exactly one iteration.
+    """
+    return period == relativedelta(months=1)
+
+
+def takes_month_amounts(date_range: DateRangeInterface) -> bool:
+    """Whether a target on date_range can have a yearly profile."""
+    return isinstance(date_range, RecurringDateRange) and period_takes_month_amounts(
+        date_range.period
+    )
 
 
 @total_ordering
@@ -82,14 +102,16 @@ class OperationRangeInterface(abc.ABC):
 class OperationRange(OperationRangeInterface):
     """Base class for operation ranges."""
 
-    def __init__(
+    def __init__(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         self,
         description: str,
         amount: Amount,
         category: Category,
         date_range: DateRangeInterface,
         iteration_amounts: Mapping[IterationDate, Amount] | None = None,
+        month_amounts: Mapping[int, Amount] | None = None,
     ) -> None:
+        """Raises ValueError if month_amounts does not fit the target."""
         self._description = description
         self._amount = amount
         self._category = category
@@ -97,6 +119,10 @@ class OperationRange(OperationRangeInterface):
         self._iteration_amounts: Mapping[IterationDate, Amount] = MappingProxyType(
             dict(iteration_amounts or {})
         )
+        self._month_amounts: Mapping[int, Amount] = MappingProxyType(
+            dict(month_amounts or {})
+        )
+        self._check_month_amounts()
 
     @property
     def description(self) -> str:
@@ -123,11 +149,24 @@ class OperationRange(OperationRangeInterface):
         """The amounts that replace the usual one for some iterations, by start date."""
         return self._iteration_amounts
 
+    @property
+    def month_amounts(self) -> Mapping[int, Amount]:
+        """The yearly profile: the amounts that replace the usual one by calendar
+        month, 1 for January."""
+        return self._month_amounts
+
+    def usual_amount_of(self, iteration_date: IterationDate) -> float:
+        """The amount of the iteration starting on iteration_date, before any
+        amount of its own: the one of its month, else the usual one."""
+        if (month := self._month_amounts.get(iteration_date.month)) is not None:
+            return month.value
+        return self.amount
+
     def amount_of(self, iteration_date: IterationDate) -> float:
         """The amount of the iteration starting on iteration_date."""
         if (stored := self._iteration_amounts.get(iteration_date)) is not None:
             return stored.value
-        return self.amount
+        return self.usual_amount_of(iteration_date)
 
     def is_zero_iteration(self, iteration_date: IterationDate) -> bool:
         """Whether the iteration was set to zero, so it is not expected at all."""
@@ -138,7 +177,7 @@ class OperationRange(OperationRangeInterface):
     ) -> Self:
         """Return a copy where the iteration starting on iteration_date has amount.
 
-        An amount equal to the usual one removes the iteration's own amount.
+        An amount equal to the iteration's usual one removes its own amount.
 
         Raises:
             TypeError: If iteration_date is a datetime.
@@ -147,7 +186,7 @@ class OperationRange(OperationRangeInterface):
         """
         self._check_iteration_amount(iteration_date, amount)
         amounts = dict(self._iteration_amounts)
-        if amount.value == self.amount:
+        if amount.value == self.usual_amount_of(iteration_date):
             amounts.pop(iteration_date, None)
         else:
             amounts[iteration_date] = amount
@@ -183,6 +222,22 @@ class OperationRange(OperationRangeInterface):
             raise ValueError(
                 f"Amount in {amount.currency} for a target in {self.currency}"
             )
+
+    def _check_month_amounts(self) -> None:
+        if not self._month_amounts:
+            return
+        if not takes_month_amounts(self._date_range):
+            raise ValueError(
+                f"Only a monthly recurrence has a yearly profile: "
+                f"{self._description}"
+            )
+        if unknown := set(self._month_amounts) - set(MONTHS):
+            raise ValueError(f"Not a calendar month: {sorted(unknown)}")
+        for amount in self._month_amounts.values():
+            if amount.currency != self.currency:
+                raise ValueError(
+                    f"Amount in {amount.currency} for a target in {self.currency}"
+                )
 
     def amount_on_period(self, start_date: date, end_date: date) -> float:
         if start_date > end_date:
@@ -239,6 +294,7 @@ class OperationRange(OperationRangeInterface):
             category=new_category,
             date_range=new_date_range,
             iteration_amounts=kwargs.get("iteration_amounts", self._iteration_amounts),
+            month_amounts=kwargs.get("month_amounts", self._month_amounts),
         )
 
     def __eq__(self, other: object) -> bool:
@@ -250,6 +306,7 @@ class OperationRange(OperationRangeInterface):
             and self._category == other._category
             and self._date_range == other._date_range
             and self._iteration_amounts == other._iteration_amounts
+            and self._month_amounts == other._month_amounts
         )
 
     def __hash__(self) -> int:
@@ -260,6 +317,7 @@ class OperationRange(OperationRangeInterface):
                 self._category,
                 self._date_range,
                 frozenset(self._iteration_amounts.items()),
+                frozenset(self._month_amounts.items()),
             )
         )
 

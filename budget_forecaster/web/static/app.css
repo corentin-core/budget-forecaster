@@ -1995,6 +1995,12 @@ a.link-tag:focus-visible {
   font-size: var(--fs-sm);
   padding: var(--sp-4) 0;
 }
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 var(--sp-8);
+  margin-top: var(--sp-8);
+}
 /* The split disclosure opens with a plain button, not a triangle marker. */
 .split > summary {
   list-style: none;

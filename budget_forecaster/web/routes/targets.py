@@ -332,7 +332,7 @@ async def set_occurrence_amount(
         # A target edited down to one occurrence can only drop its stored amount.
         if ref.start not in target.iteration_amounts:
             raise HTTPException(status_code=404)
-        raw = str(target.amount)
+        raw = str(target.usual_amount_of(ref.start))
     target_type = (
         LinkType.PLANNED_OPERATION if ref.kind == _PLANNED else LinkType.BUDGET
     )

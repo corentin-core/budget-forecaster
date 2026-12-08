@@ -382,8 +382,11 @@ class SqliteRepository(RepositoryInterface):
                FROM budgets ORDER BY start_date"""
         )
         amounts = self._iteration_amounts_by_target(LinkType.BUDGET)
+        profiles = self._month_amounts_by_target(LinkType.BUDGET)
         return tuple(
-            self._row_to_budget(row, amounts.get(row["id"], {}))
+            self._row_to_budget(
+                row, amounts.get(row["id"], {}), profiles.get(row["id"], {})
+            )
             for row in cursor.fetchall()
         )
 
@@ -399,7 +402,10 @@ class SqliteRepository(RepositoryInterface):
         if (row := cursor.fetchone()) is None:
             raise BudgetNotFoundError(budget_id)
         amounts = self._iteration_amounts_by_target(LinkType.BUDGET, budget_id)
-        return self._row_to_budget(row, amounts.get(budget_id, {}))
+        profiles = self._month_amounts_by_target(LinkType.BUDGET, budget_id)
+        return self._row_to_budget(
+            row, amounts.get(budget_id, {}), profiles.get(budget_id, {})
+        )
 
     @_atomic
     def upsert_budget(self, budget: Budget) -> int:
@@ -428,6 +434,7 @@ class SqliteRepository(RepositoryInterface):
                     budget.id,
                 ),
             )
+            self._write_month_amounts(LinkType.BUDGET, budget.id, budget)
             return budget.id
         # Insert new
         cursor = conn.execute(
@@ -450,20 +457,28 @@ class SqliteRepository(RepositoryInterface):
         )
         if cursor.lastrowid is None:
             raise PersistenceError("Failed to insert budget")
+        self._write_month_amounts(LinkType.BUDGET, cursor.lastrowid, budget)
         return cursor.lastrowid
 
     @_atomic
     def delete_budget(self, budget_id: int) -> None:
-        """Delete a budget and the amounts of its iterations."""
+        """Delete a budget, the amounts of its iterations and its profile."""
         conn = self._get_connection()
         conn.execute(
             "DELETE FROM iteration_amounts WHERE target_type = ? AND target_id = ?",
             (LinkType.BUDGET.value, budget_id),
         )
+        conn.execute(
+            "DELETE FROM month_amounts WHERE target_type = ? AND target_id = ?",
+            (LinkType.BUDGET.value, budget_id),
+        )
         conn.execute("DELETE FROM budgets WHERE id = ?", (budget_id,))
 
     def _row_to_budget(
-        self, row: sqlite3.Row, iteration_amounts: dict[IterationDate, float]
+        self,
+        row: sqlite3.Row,
+        iteration_amounts: dict[IterationDate, float],
+        month_amounts: dict[int, float],
     ) -> Budget:
         """Convert a database row to a Budget object."""
         dr = self._deserialize_budget_date_range(
@@ -484,6 +499,10 @@ class SqliteRepository(RepositoryInterface):
                 day: Amount(value, row["currency"])
                 for day, value in iteration_amounts.items()
             },
+            month_amounts={
+                month: Amount(value, row["currency"])
+                for month, value in month_amounts.items()
+            },
         )
 
     # Planned Operation methods
@@ -498,8 +517,11 @@ class SqliteRepository(RepositoryInterface):
                FROM planned_operations ORDER BY start_date"""
         )
         amounts = self._iteration_amounts_by_target(LinkType.PLANNED_OPERATION)
+        profiles = self._month_amounts_by_target(LinkType.PLANNED_OPERATION)
         return tuple(
-            self._row_to_planned_operation(row, amounts.get(row["id"], {}))
+            self._row_to_planned_operation(
+                row, amounts.get(row["id"], {}), profiles.get(row["id"], {})
+            )
             for row in cursor.fetchall()
         )
 
@@ -516,7 +538,10 @@ class SqliteRepository(RepositoryInterface):
         if (row := cursor.fetchone()) is None:
             raise PlannedOperationNotFoundError(op_id)
         amounts = self._iteration_amounts_by_target(LinkType.PLANNED_OPERATION, op_id)
-        return self._row_to_planned_operation(row, amounts.get(op_id, {}))
+        profiles = self._month_amounts_by_target(LinkType.PLANNED_OPERATION, op_id)
+        return self._row_to_planned_operation(
+            row, amounts.get(op_id, {}), profiles.get(op_id, {})
+        )
 
     @_atomic
     def upsert_planned_operation(self, op: PlannedOperation) -> int:
@@ -553,6 +578,7 @@ class SqliteRepository(RepositoryInterface):
                     op.id,
                 ),
             )
+            self._write_month_amounts(LinkType.PLANNED_OPERATION, op.id, op)
             return op.id
         # Insert new
         cursor = conn.execute(
@@ -576,11 +602,12 @@ class SqliteRepository(RepositoryInterface):
         )
         if cursor.lastrowid is None:
             raise PersistenceError("Failed to insert planned operation")
+        self._write_month_amounts(LinkType.PLANNED_OPERATION, cursor.lastrowid, op)
         return cursor.lastrowid
 
     @_atomic
     def delete_planned_operation(self, op_id: int) -> None:
-        """Delete a planned operation, its iteration decisions and amounts."""
+        """Delete a planned operation, its iteration decisions, amounts and profile."""
         conn = self._get_connection()
         # The schema declares ON DELETE CASCADE, but SQLite only honours it with
         # PRAGMA foreign_keys ON, which this connection does not set.
@@ -591,10 +618,17 @@ class SqliteRepository(RepositoryInterface):
             "DELETE FROM iteration_amounts WHERE target_type = ? AND target_id = ?",
             (LinkType.PLANNED_OPERATION.value, op_id),
         )
+        conn.execute(
+            "DELETE FROM month_amounts WHERE target_type = ? AND target_id = ?",
+            (LinkType.PLANNED_OPERATION.value, op_id),
+        )
         conn.execute("DELETE FROM planned_operations WHERE id = ?", (op_id,))
 
     def _row_to_planned_operation(
-        self, row: sqlite3.Row, iteration_amounts: dict[IterationDate, float]
+        self,
+        row: sqlite3.Row,
+        iteration_amounts: dict[IterationDate, float],
+        month_amounts: dict[int, float],
     ) -> PlannedOperation:
         """Convert a database row to a PlannedOperation object."""
         dr = self._deserialize_planned_op_date_range(
@@ -621,6 +655,10 @@ class SqliteRepository(RepositoryInterface):
             iteration_amounts={
                 day: Amount(value, row["currency"])
                 for day, value in iteration_amounts.items()
+            },
+            month_amounts={
+                month: Amount(value, row["currency"])
+                for month, value in month_amounts.items()
             },
         )
         op.set_matcher_params(
@@ -1067,6 +1105,44 @@ class SqliteRepository(RepositoryInterface):
                 date.fromisoformat(row["iteration_date"])
             ] = row["amount"]
         return amounts
+
+    def _write_month_amounts(
+        self,
+        target_type: LinkType,
+        target_id: TargetId,
+        target: Budget | PlannedOperation,
+    ) -> None:
+        """Replace the stored yearly profile of a target with its own."""
+        conn = self._get_connection()
+        conn.execute(
+            "DELETE FROM month_amounts WHERE target_type = ? AND target_id = ?",
+            (target_type.value, target_id),
+        )
+        conn.executemany(
+            """INSERT INTO month_amounts (target_type, target_id, month, amount)
+               VALUES (?, ?, ?, ?)""",
+            [
+                (target_type.value, target_id, month, amount.value)
+                for month, amount in target.month_amounts.items()
+            ],
+        )
+
+    def _month_amounts_by_target(
+        self, target_type: LinkType, target_id: TargetId | None = None
+    ) -> dict[TargetId, dict[int, float]]:
+        """The stored yearly profiles of one kind of target, by target id."""
+        conn = self._get_connection()
+        query = (
+            "SELECT target_id, month, amount FROM month_amounts WHERE target_type = ?"
+        )
+        params: tuple[str | int, ...] = (target_type.value,)
+        if target_id is not None:
+            query += " AND target_id = ?"
+            params += (target_id,)
+        profiles: dict[TargetId, dict[int, float]] = {}
+        for row in conn.execute(query, params).fetchall():
+            profiles.setdefault(row["target_id"], {})[row["month"]] = row["amount"]
+        return profiles
 
     # Private helpers
 

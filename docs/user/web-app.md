@@ -285,6 +285,14 @@ budget, the current period leaves the forecast too, although it has already star
 ended item then drops out of the "active only" list. To end an item on another date,
 fill **End date** instead.
 
+**Montant selon le mois**, on an item that recurs every month, gives each calendar month
+its own amount, repeated every year. An empty month keeps the amount at the top of the
+form, and 0 means nothing that month: the canteen in July and August, or the month an
+electricity payment plan skips. A planned operation's month can have the other sign,
+such as the estimated refund of a yearly regularization; once the real amount is known,
+set it with **Montant…** on that year's occurrence. A budget's month keeps the sign of
+the budget. The months are dropped when the item stops recurring monthly.
+
 **Occurrences** opens a page of its own. **À venir** lists the next twelve occurrences,
 or periods for a budget, with their amount. **Passées** lists the operations the item
 counted over the last six months, newest first. **Voir plus** goes back six more months.
@@ -304,8 +312,9 @@ occurrence only. Type it the way you write it, such as "1 000,50" or "-950". The
 occurrence then shows its amount, with the usual one under it, and the forecast and the
 margin count it. A zero amount reads "Rien ce mois-ci" on a monthly item, "Rien de
 prévu" on any other: the occurrence is not expected, and it is never late. **Rétablir**
-brings the usual amount back. A budget period keeps the sign of the budget. On Accueil,
-each upcoming payment opens its row on this page.
+brings the usual amount back, which is the month's amount when the item has one. A
+budget period keeps the sign of the budget. On Accueil, each upcoming payment opens its
+row on this page.
 
 Splitting a recurring item from a chosen date is a separate submission: tap **Scinder**,
 give the date and the new values, then confirm with the **Scinder** button under them.

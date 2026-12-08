@@ -113,6 +113,25 @@
       <input type="date" name="end_date" value="{{ form.end_date }}" />
     </label>
 
+    {# Shown for a monthly recurrence; targets.js follows the
+       period and copies the amount into the placeholders. #}
+    <details class="advanced month-profile" id="month-profile"
+             {{ 'hidden' if not form.takes_months }}
+             {{ 'open' if form.month_amounts | selectattr('value') | list }}>
+      <summary>{{ _("Amount by month") }}</summary>
+      <div class="month-grid">
+        {% for month in form.month_amounts %}
+        <label class="field">
+          <span>{{ month.label }}</span>
+          <input type="number" name="{{ month.name }}" step="0.01"
+                 value="{{ month.value }}" placeholder="{{ form.amount }}"
+                 data-month-amount />
+        </label>
+        {% endfor %}
+      </div>
+      <p class="hint">{{ _("Empty: the usual amount. 0: nothing that month.") }}</p>
+    </details>
+
     {% if is_planned %}
     <details class="advanced">
       <summary>{{ _("Matching (advanced)") }}</summary>

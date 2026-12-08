@@ -16,10 +16,18 @@ from budget_forecaster.core.date_range import (
     RecurringDateRange,
     RecurringDay,
 )
-from budget_forecaster.core.duration import DurationUnit, relativedelta_to_unit
+from budget_forecaster.core.duration import (
+    DurationUnit,
+    relativedelta_to_unit,
+    unit_to_relativedelta,
+)
 from budget_forecaster.core.types import Category, LinkType, PlannedOperationId
 from budget_forecaster.domain.operation.budget import Budget
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
+from budget_forecaster.domain.operation.operation_range import (
+    MONTHS,
+    period_takes_month_amounts,
+)
 from budget_forecaster.domain.operation.planned_operation import PlannedOperation
 from budget_forecaster.i18n import _
 from budget_forecaster.services.application_service import ApplicationService
@@ -36,6 +44,7 @@ from budget_forecaster.services.operation.link_candidates import (
     amount_match,
 )
 from budget_forecaster.web.formatting import category_name
+from budget_forecaster.web.forms import month_field
 from budget_forecaster.web.linking import build_candidates
 
 Target = Budget | PlannedOperation
@@ -264,6 +273,34 @@ def build_month_view(app: ApplicationService, month: date) -> MonthView:
     )
 
 
+class MonthAmountField(NamedTuple):
+    """The field of one calendar month in the yearly profile."""
+
+    name: str
+    label: str  # the short translated month name, such as "Janv."
+    value: str  # empty when the month keeps the usual amount
+
+
+def _month_amount_fields(values: dict[int, str]) -> tuple[MonthAmountField, ...]:
+    return tuple(
+        MonthAmountField(
+            name=month_field(month),
+            label=_(date(2000, month, 1).strftime("%b")),
+            value=values.get(month, ""),
+        )
+        for month in MONTHS
+    )
+
+
+def _takes_months(recurring: bool, period_value: str, period_unit: str) -> bool:
+    """Whether the form opens with the yearly profile shown."""
+    try:
+        period = unit_to_relativedelta(int(period_value), DurationUnit(period_unit))
+    except ValueError:
+        return False
+    return recurring and period_takes_month_amounts(period)
+
+
 class TargetFormView(NamedTuple):
     """Edit-form field values for a budget or planned operation."""
 
@@ -286,6 +323,8 @@ class TargetFormView(NamedTuple):
     can_end: bool  # a running recurrence that the End button stops today
     has_occurrences: bool  # several occurrences, each of which can take an amount
     monthly: bool  # a recurrence of one month, whose occurrences read as months
+    takes_months: bool  # a monthly recurrence, which takes a yearly profile
+    month_amounts: tuple[MonthAmountField, ...]
     keywords: str
     approx_days: str
     approx_ratio: str
@@ -298,7 +337,8 @@ class TargetFormView(NamedTuple):
 
 
 def _amount_field(value: float) -> str:
-    return f"{float(value):g}"
+    # Cents kept, trailing zeros dropped: :g would round 12345.67 to 12345.7.
+    return f"{float(value):.2f}".rstrip("0").rstrip(".")
 
 
 def _duration_fields(rd: relativedelta | None) -> tuple[str, str]:
@@ -366,6 +406,8 @@ def build_target_form(
             can_end=False,
             has_occurrences=False,
             monthly=False,
+            takes_months=False,
+            month_amounts=_month_amount_fields({}),
             keywords="",
             approx_days="5",
             approx_ratio="0.05",
@@ -408,6 +450,13 @@ def build_target_form(
         can_end=not is_new and can_end_today(target, date.today()),
         has_occurrences=has_several_occurrences(target),
         monthly=period == relativedelta(months=1),
+        takes_months=_takes_months(recurring, period_value, period_unit),
+        month_amounts=_month_amount_fields(
+            {
+                month: _amount_field(amount.value)
+                for month, amount in target.month_amounts.items()
+            }
+        ),
         keywords=keywords,
         approx_days=approx_days,
         approx_ratio=approx_ratio,
@@ -432,6 +481,7 @@ def monthly_budget_form(
         amount=amount,
         start_date=today.replace(day=1).isoformat(),
         recurring=True,
+        takes_months=True,
     )
 
 
@@ -493,6 +543,8 @@ def build_planned_form_from_operation(operation: HistoricOperation) -> TargetFor
         can_end=False,
         has_occurrences=False,
         monthly=False,
+        takes_months=True,
+        month_amounts=_month_amount_fields({}),
         keywords=name,
         approx_days="5",
         approx_ratio="0.05",
@@ -581,6 +633,14 @@ def target_form_from_submitted(
         can_end=False,
         has_occurrences=False,
         monthly=False,
+        takes_months=_takes_months(
+            get("recurring") == "yes",
+            get("period_value", "1"),
+            get("period_unit", "months"),
+        ),
+        month_amounts=_month_amount_fields(
+            {month: get(month_field(month), "") for month in MONTHS}
+        ),
         keywords=get("keywords", ""),
         approx_days=get("approx_days", "5"),
         approx_ratio=get("approx_ratio", "0.05"),

@@ -434,6 +434,7 @@ class AccountAnalyzer:
                         budget.currency,
                     ),
                     iteration_amounts={},
+                    month_amounts={},
                 )
                 for ts in months:
                     month_start = ts.date()

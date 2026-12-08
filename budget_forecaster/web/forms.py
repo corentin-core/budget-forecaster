@@ -1,9 +1,9 @@
 """Parse budget / planned-operation edit forms into domain objects.
 
 Builds targets from the edit form fields: description, amount, category, start
-date, optional recurrence (period + end), and — for budgets — an occurrence
-duration. Every parse failure raises FormError with a translated, user-facing
-message.
+date, optional recurrence (period + end) with its yearly profile, and — for
+budgets — an occurrence duration. Every parse failure raises FormError with a
+translated, user-facing message.
 """
 
 import math
@@ -16,6 +16,7 @@ from dateutil.relativedelta import relativedelta
 from budget_forecaster.core.amount import Amount
 from budget_forecaster.core.date_range import (
     DateRange,
+    DateRangeInterface,
     RecurringDateRange,
     RecurringDay,
     SingleDay,
@@ -23,6 +24,10 @@ from budget_forecaster.core.date_range import (
 from budget_forecaster.core.duration import DurationUnit, unit_to_relativedelta
 from budget_forecaster.core.types import BudgetId, Category, PlannedOperationId
 from budget_forecaster.domain.operation.budget import Budget
+from budget_forecaster.domain.operation.operation_range import (
+    MONTHS,
+    takes_month_amounts,
+)
 from budget_forecaster.domain.operation.planned_operation import PlannedOperation
 from budget_forecaster.i18n import _
 
@@ -102,6 +107,30 @@ def _optional_duration(
     return _duration(form, value_key, unit_key)
 
 
+def month_field(month: int) -> str:
+    """The name of the profile field of a calendar month, 1 for January."""
+    return f"month_{month}"
+
+
+def _month_amounts(
+    form: Form, currency: str, amount: Amount, date_range: DateRangeInterface
+) -> dict[int, Amount]:
+    """The months of the yearly profile that differ from the usual amount.
+
+    An empty field keeps the usual amount. A range that takes no profile
+    ignores the fields, which the page disables anyway.
+    """
+    if not takes_month_amounts(date_range):
+        return {}
+    months = {}
+    for month in MONTHS:
+        if not (raw := form.get(month_field(month), "").strip()):
+            continue
+        if (value := parse_amount(raw, currency)).value != amount.value:
+            months[month] = value
+    return months
+
+
 def _description(form: Form) -> str:
     if not (description := form.get("description", "").strip()):
         raise FormError(_("Description is required"))
@@ -126,13 +155,21 @@ def parse_budget(form: Form, currency: str, budget_id: BudgetId | None) -> Budge
     else:
         date_range = inner
 
-    return Budget(
-        record_id=budget_id,
-        description=_description(form),
-        amount=_amount(form, currency),
-        category=_category(form),
-        date_range=date_range,
-    )
+    description, category = _description(form), _category(form)
+    amount = _amount(form, currency)
+    month_amounts = _month_amounts(form, currency, amount, date_range)
+    try:
+        return Budget(
+            record_id=budget_id,
+            description=description,
+            amount=amount,
+            category=category,
+            date_range=date_range,
+            month_amounts=month_amounts,
+        )
+    except ValueError as exc:
+        # The one refusal the form can reach: a month of the other sign.
+        raise FormError(_("A month keeps the sign of the budget")) from exc
 
 
 def parse_planned(
@@ -153,12 +190,14 @@ def parse_planned(
     else:
         date_range = SingleDay(start)
 
+    amount = _amount(form, currency)
     operation = PlannedOperation(
         record_id=op_id,
         description=_description(form),
-        amount=_amount(form, currency),
+        amount=amount,
         category=_category(form),
         date_range=date_range,
+        month_amounts=_month_amounts(form, currency, amount, date_range),
     )
     _apply_matcher_params(operation, form)
     return operation

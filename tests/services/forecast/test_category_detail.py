@@ -181,6 +181,21 @@ class TestFormatHelpers:
         result = _format_budget_periodicity(budget, date(2025, 2, 1), date(2025, 2, 28))
         assert result == "500/month (01/02→28/02)"
 
+    def test_format_budget_periodicity_shows_the_month_amount(self) -> None:
+        """December's groceries read 750, the amount of that month."""
+        budget = Budget(
+            record_id=1,
+            description="Groceries",
+            amount=Amount(-500.0, "EUR"),
+            category=Category.GROCERIES,
+            date_range=RecurringDay(date(2025, 1, 1), relativedelta(months=1)),
+            month_amounts={12: Amount(-750.0, "EUR")},
+        )
+        result = _format_budget_periodicity(
+            budget, date(2025, 12, 1), date(2025, 12, 31)
+        )
+        assert result == "750/month (01/12→31/12)"
+
     def test_format_budget_periodicity_one_time(self) -> None:
         """One-time budget formats as 'amount (dates)' without unit."""
         budget = Budget(

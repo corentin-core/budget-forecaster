@@ -2361,3 +2361,12 @@ msgstr "Cette échéance n'accepte pas ce montant"
 
 msgid "A period keeps the sign of the budget"
 msgstr "Une période garde le signe du budget"
+
+msgid "Amount by month"
+msgstr "Montant selon le mois"
+
+msgid "Empty: the usual amount. 0: nothing that month."
+msgstr "Vide : le montant de base. 0 : rien ce mois-là."
+
+msgid "A month keeps the sign of the budget"
+msgstr "Un mois garde le signe du budget"
