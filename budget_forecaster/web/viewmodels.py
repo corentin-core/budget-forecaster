@@ -65,29 +65,52 @@ def add_months(month: date, delta: int) -> date:
 
 
 class Consumption(NamedTuple):
-    """Actual-vs-planned consumption for one category."""
+    """How much of the plan one category used, and what it spent beside it."""
 
     ratio: float
+    """Of which planned / Planned."""
+
     over: bool
     bad: bool
+    unplanned_ratio: float
+    """Amount outside the plan, in the plan's direction, over Planned."""
+
+    @property
+    def _scale(self) -> float:
+        # Past 100% the two segments shrink together, so both stay visible.
+        return max(1.0, self.ratio + self.unplanned_ratio)
+
+    @property
+    def fill_width(self) -> float:
+        """Share of the bar drawn for the planned part, from 0 to 1."""
+        return self.ratio / self._scale
+
+    @property
+    def unplanned_width(self) -> float:
+        """Share of the bar drawn for the part outside the plan, from 0 to 1."""
+        return self.unplanned_ratio / self._scale
 
 
 def consumption(
-    actual: float, planned: float, *, is_income: bool
+    actual: float, linked_actual: float, planned: float, *, is_income: bool
 ) -> Consumption | None:
     """Compute the consumption bar state, or None when nothing is planned."""
     if planned == 0:
         return None
-    ratio = abs(actual) / abs(planned)
+    ratio = abs(linked_actual) / abs(planned)
     over = ratio > _CONSUMPTION_TOLERANCE
-    if (planned > 0) != (actual > 0) and actual != 0:
-        bad = planned > 0 > actual
+    if (planned > 0) != (linked_actual > 0) and linked_actual != 0:
+        bad = planned > 0 > linked_actual
     elif is_income:
         # Under-realized income (salary not received yet) is normal, not "bad".
         bad = False
     else:
         bad = over
-    return Consumption(ratio=ratio, over=over, bad=bad)
+    # A refund outside the plan lowers spending: only extra spending counts.
+    unplanned = max(0.0, (actual - linked_actual) * (1 if planned > 0 else -1))
+    return Consumption(
+        ratio=ratio, over=over, bad=bad, unplanned_ratio=unplanned / abs(planned)
+    )
 
 
 class CategoryRow(NamedTuple):
@@ -154,7 +177,10 @@ def _row(key: str, data: CategoryBudget) -> CategoryRow:
         is_income=data["is_income"],
         is_forecasted=data["planned"] != 0,
         consumption=consumption(
-            data["linked_actual"], data["planned"], is_income=data["is_income"]
+            data["actual"],
+            data["linked_actual"],
+            data["planned"],
+            is_income=data["is_income"],
         ),
     )
 

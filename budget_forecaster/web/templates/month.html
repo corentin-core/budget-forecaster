@@ -6,7 +6,11 @@
     {# No tip on the bar: the row navigates from anywhere on it, and rows.js runs
        first, so a bubble here would never be read. The ratio is printed anyway. #}
     <div class="bar {{ 'bad' if c.bad else 'good' }}">
-      <span class="bar-fill" style="width: {{ ((c.ratio if c.ratio < 1.0 else 1.0) * 100) | round(1) }}%"></span>
+      <span class="bar-fill" style="width: {{ (c.fill_width * 100) | round(1) }}%"></span>
+      {% if c.unplanned_width %}
+        <span class="bar-unplanned"
+              style="left: {{ (c.fill_width * 100) | round(1) }}%; width: {{ (c.unplanned_width * 100) | round(1) }}%"></span>
+      {% endif %}
       <span class="bar-pct">{{ c.ratio | pct }}</span>
     </div>
   {% endif %}
@@ -82,7 +86,7 @@
      (_("Of which planned"), _("Part of the actual linked to a planned operation or a budget"), true),
      (_("Forecast"), _("End-of-month projection (actual plus remaining planned)"), true),
      (_("Remaining"), _("Left before reaching the forecast (Forecast minus Actual)"), true),
-     (_("Consumption"), _("Share of the planned amount already used (Of which planned / Planned)"), true),
+     (_("Consumption"), _("Share of the planned amount already used (Of which planned / Planned). Spending outside the plan follows in orange."), true),
    ] %}
 {% set sections = {
      "expenses": (_("Planned expenses"), _("Expense categories with a budget this month")),

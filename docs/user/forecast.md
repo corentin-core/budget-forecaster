@@ -143,8 +143,8 @@ per-category view with these columns:
 - **Of which planned**: The part of Actual linked to a planned operation or a budget
 - **Forecast**: Projected spending for the current period based on links
 - **Remaining**: Forecast minus Actual — how much is left
-- **Consumption**: Of which planned divided by Planned, so spending outside the plan
-  leaves the bar where it is
+- **Consumption**: Of which planned divided by Planned, red past the plan. Spending
+  outside the plan follows in orange, so a row to review shows either colour
 
 See [Web App](web-app.md) for the full monthly review documentation.
 
