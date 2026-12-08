@@ -26,6 +26,7 @@ from budget_forecaster.core.types import (
     PlannedOperationId,
     TargetId,
 )
+from budget_forecaster.domain.category.category_catalog import CategoryCatalog
 from budget_forecaster.domain.forecast.forecast import Forecast
 from budget_forecaster.domain.operation.budget import Budget
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
@@ -56,6 +57,7 @@ from budget_forecaster.services.import_service import (
     ImportSummary,
 )
 from budget_forecaster.services.operation.auto_categorizer import suggest_categories
+from budget_forecaster.services.operation.category_service import CategoryService
 from budget_forecaster.services.operation.iteration_resolution_service import (
     IterationResolutionService,
 )
@@ -249,6 +251,7 @@ class ApplicationService:  # pylint: disable=too-many-instance-attributes,too-ma
         """
         # Shared dependency
         matcher_cache = MatcherCache(forecast_service)
+        self._matcher_cache = matcher_cache
 
         self._import_uc = ImportUseCase(
             import_service, persistent_account, operation_link_service, matcher_cache
@@ -277,6 +280,7 @@ class ApplicationService:  # pylint: disable=too-many-instance-attributes,too-ma
         self._import_service = import_service
         self._operation_link_service = operation_link_service
         self._iteration_resolution_service = iteration_resolution_service
+        self._category_service = CategoryService(persistent_account.repository)
 
     def save_operation_changes(self) -> None:
         """Persist in-memory operation edits (e.g. categorization) and reload.
@@ -331,6 +335,31 @@ class ApplicationService:  # pylint: disable=too-many-instance-attributes,too-ma
     def set_operation_note(self, operation_id: OperationId, note: str) -> None:
         """Set the note of an operation; a blank note clears it."""
         self._operation_service.update_operation(operation_id, note=note)
+
+    # -------------------------------------------------------------------------
+    # Categories
+    # -------------------------------------------------------------------------
+
+    def category_catalog(self) -> CategoryCatalog:
+        """The categories the user can pick, with their names."""
+        return self._category_service.catalog()
+
+    def create_category(self, name: str) -> Category:
+        """Create a category under this name and return its key."""
+        return self._category_service.create_category(name)
+
+    def rename_category(self, category: Category, name: str) -> None:
+        """Give a category a new name."""
+        self._category_service.rename_category(category, name)
+
+    def delete_category(self, category: Category, replacement: Category) -> None:
+        """Delete a category and move its operations and targets to another.
+
+        The write bypasses the in-memory account and matchers, so both reload.
+        """
+        self._category_service.delete_category(category, replacement)
+        self._persistent_account.reload()
+        self._matcher_cache.clear()
 
     # -------------------------------------------------------------------------
     # Planned operation CRUD (delegated to ManageTargetsUseCase)

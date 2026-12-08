@@ -10,6 +10,7 @@ from contextlib import AbstractContextManager
 from typing import Self
 
 from budget_forecaster.core.types import (
+    Category,
     IterationDate,
     LinkType,
     OperationId,
@@ -19,6 +20,7 @@ from budget_forecaster.core.types import (
     TargetId,
 )
 from budget_forecaster.domain.account.account import Account
+from budget_forecaster.domain.category.category_catalog import CategoryEntry
 from budget_forecaster.domain.operation.budget import Budget
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
 from budget_forecaster.domain.operation.iteration_resolution import IterationResolution
@@ -332,6 +334,40 @@ class RepositoryInterface(
         """Exit the context manager.
 
         Closes the repository.
+        """
+
+    # Categories
+
+    @abstractmethod
+    def get_categories(self) -> tuple[CategoryEntry, ...]:
+        """Get every category with the name the user gave it."""
+
+    @abstractmethod
+    def add_category(self, entry: CategoryEntry) -> None:
+        """Store a new category.
+
+        Args:
+            entry: The category and its name.
+        """
+
+    @abstractmethod
+    def rename_category(self, category: Category, label: str) -> None:
+        """Give a category a new name.
+
+        Args:
+            category: The category to rename.
+            label: The new name.
+        """
+
+    @abstractmethod
+    def delete_category(self, category: Category, replacement: Category) -> None:
+        """Delete a category, moving everything filed under it to another.
+
+        Operations, planned operations and budgets move to the replacement.
+
+        Args:
+            category: The category to delete.
+            replacement: The category that receives its operations and targets.
         """
 
     # Settings

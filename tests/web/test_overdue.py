@@ -73,7 +73,7 @@ def _create_unmatched(
         data={
             "description": _DESCRIPTION,
             "amount": amount,
-            "category": "RENT",
+            "category": "rent",
             "start_date": iteration.isoformat(),
             "recurring": "yes" if recurring else "no",
             "period_value": "1",

@@ -2379,3 +2379,63 @@ msgstr "Ajouter une note"
 
 msgid "Note saved"
 msgstr "Note enregistrée"
+
+msgid "Categories"
+msgstr "Catégories"
+
+msgid "New category"
+msgstr "Nouvelle catégorie"
+
+msgid "Delete…"
+msgstr "Supprimer…"
+
+msgid "Move to"
+msgstr "Déplacer vers"
+
+msgid "{count} operation"
+msgstr "{count} opération"
+
+msgid "{count} operations"
+msgstr "{count} opérations"
+
+msgid "{count} planned operation"
+msgstr "{count} opération prévue"
+
+msgid "{count} planned operations"
+msgstr "{count} opérations prévues"
+
+msgid "{count} budget"
+msgstr "{count} budget"
+
+msgid "{count} budgets"
+msgstr "{count} budgets"
+
+msgid "Nothing is filed under this category."
+msgstr "Rien n'est classé dans cette catégorie."
+
+msgid "{items} move to the category you pick."
+msgstr "{items} passeront dans la catégorie choisie."
+
+msgid "Give the category a name."
+msgstr "Donnez un nom à la catégorie."
+
+msgid "Give the category a shorter name."
+msgstr "Donnez un nom plus court à la catégorie."
+
+msgid "A category already has this name."
+msgstr "Une catégorie porte déjà ce nom."
+
+msgid "This category no longer exists."
+msgstr "Cette catégorie n'existe plus."
+
+msgid "This category cannot be changed."
+msgstr "Cette catégorie ne peut pas être modifiée."
+
+msgid "Choose another category to move them to."
+msgstr "Choisissez une autre catégorie où les déplacer."
+
+msgid " and "
+msgstr " et "
+
+msgid "Manage"
+msgstr "Gérer"

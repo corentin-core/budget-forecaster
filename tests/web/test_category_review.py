@@ -61,7 +61,7 @@ class TestReviewFilter:
 
         client.post(
             f"/operations/{operation_id}/categorize",
-            data={"category": category.value},
+            data={"category": category},
             headers=_HX,
         )
 
@@ -158,7 +158,7 @@ class TestConfirm:
 
         client.post(
             f"/operations/{operation_id}/categorize",
-            data={"category": Category.OTHER.value},
+            data={"category": Category.OTHER},
             headers=_HX,
         )
 
@@ -182,7 +182,7 @@ class TestSuggestion:
         )
         client.post(
             f"/operations/{first.unique_id}/categorize",
-            data={"category": Category.LEISURE.value},
+            data={"category": Category.LEISURE},
             headers=_HX,
         )
 
@@ -193,7 +193,7 @@ class TestSuggestion:
 
         client.post(
             f"/operations/{second.unique_id}/categorize",
-            data={"category": Category.LEISURE.value},
+            data={"category": Category.LEISURE},
             headers=_HX,
         )
         after = service.get_operation_by_id(second.unique_id)

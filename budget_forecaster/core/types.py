@@ -1,7 +1,7 @@
 """Module containing custom types for the budget_forecaster package."""
 import enum
 from datetime import date, datetime
-from typing import Callable, NamedTuple
+from typing import Callable, ClassVar, Final, NamedTuple
 
 from budget_forecaster.i18n import _
 
@@ -185,75 +185,87 @@ class BudgetColumn(enum.StrEnum):
     """
 
 
-class Category(enum.StrEnum):
-    """A category is a group of transactions.
+class Category(str):
+    """The key of a category, stored on operations, planned operations and budgets.
 
-    The enum *value* is a language-neutral key used for persistence.
-    Use :attr:`display_name` for the user-facing translated label.
+    Built-in categories are class attributes, such as `Category.GROCERIES`; the
+    user creates others. The name shown to the user lives in the database: see
+    `CategoryCatalog`.
     """
 
+    __slots__ = ()
+
     # Uncategorized (default for imports)
-    UNCATEGORIZED = enum.auto()
+    UNCATEGORIZED: ClassVar["Category"]
 
     # Income
-    SALARY = enum.auto()
-    TAX_CREDIT = enum.auto()
-    BENEFITS = enum.auto()
+    SALARY: ClassVar["Category"]
+    TAX_CREDIT: ClassVar["Category"]
+    BENEFITS: ClassVar["Category"]
 
     # Housing
-    HOUSE_LOAN = enum.auto()
-    WORKS_LOAN = enum.auto()
-    RENT = enum.auto()
-    LOAN_INSURANCE = enum.auto()
-    HOUSE_WORKS = enum.auto()
-    FURNITURE = enum.auto()
+    HOUSE_LOAN: ClassVar["Category"]
+    WORKS_LOAN: ClassVar["Category"]
+    RENT: ClassVar["Category"]
+    LOAN_INSURANCE: ClassVar["Category"]
+    HOUSE_WORKS: ClassVar["Category"]
+    FURNITURE: ClassVar["Category"]
 
     # Investments
-    SAVINGS = enum.auto()
+    SAVINGS: ClassVar["Category"]
 
     # Insurance
-    CAR_INSURANCE = enum.auto()
-    HOUSE_INSURANCE = enum.auto()
-    OTHER_INSURANCE = enum.auto()
+    CAR_INSURANCE: ClassVar["Category"]
+    HOUSE_INSURANCE: ClassVar["Category"]
+    OTHER_INSURANCE: ClassVar["Category"]
 
     # Children
-    CHILDCARE = enum.auto()
-    CHILD_SUPPORT = enum.auto()
+    CHILDCARE: ClassVar["Category"]
+    CHILD_SUPPORT: ClassVar["Category"]
 
     # Leisure
-    ENTERTAINMENT = enum.auto()
-    LEISURE = enum.auto()
-    HOLIDAYS = enum.auto()
+    ENTERTAINMENT: ClassVar["Category"]
+    LEISURE: ClassVar["Category"]
+    HOLIDAYS: ClassVar["Category"]
 
     # Utilities
-    ELECTRICITY = enum.auto()
-    WATER = enum.auto()
-    INTERNET = enum.auto()
-    PHONE = enum.auto()
+    ELECTRICITY: ClassVar["Category"]
+    WATER: ClassVar["Category"]
+    INTERNET: ClassVar["Category"]
+    PHONE: ClassVar["Category"]
 
     # Daily life
-    GROCERIES = enum.auto()
-    CLOTHING = enum.auto()
-    HEALTH_CARE = enum.auto()
-    CARE = enum.auto()
-    PUBLIC_TRANSPORT = enum.auto()
-    CAR_FUEL = enum.auto()
-    PARKING = enum.auto()
-    TOLL = enum.auto()
-    CAR_MAINTENANCE = enum.auto()
-    CAR_LOAN = enum.auto()
-    GIFTS = enum.auto()
+    GROCERIES: ClassVar["Category"]
+    CLOTHING: ClassVar["Category"]
+    HEALTH_CARE: ClassVar["Category"]
+    CARE: ClassVar["Category"]
+    PUBLIC_TRANSPORT: ClassVar["Category"]
+    CAR_FUEL: ClassVar["Category"]
+    PARKING: ClassVar["Category"]
+    TOLL: ClassVar["Category"]
+    CAR_MAINTENANCE: ClassVar["Category"]
+    CAR_LOAN: ClassVar["Category"]
+    GIFTS: ClassVar["Category"]
 
     # Professional
-    PROFESSIONAL_EXPENSES = enum.auto()
+    PROFESSIONAL_EXPENSES: ClassVar["Category"]
 
     # Other
-    OTHER = enum.auto()
-    CHARITY = enum.auto()
-    BANK_FEES = enum.auto()
-    TAXES = enum.auto()
+    OTHER: ClassVar["Category"]
+    CHARITY: ClassVar["Category"]
+    BANK_FEES: ClassVar["Category"]
+    TAXES: ClassVar["Category"]
 
     @property
-    def display_name(self) -> str:
-        """Return the translated display name for this category."""
-        return _(self.name.replace("_", " ").title())
+    def builtin_name(self) -> str:
+        """The translated name of a built-in category, for one never renamed."""
+        return _(self.replace("_", " ").title())
+
+
+for _builtin in Category.__annotations__:
+    setattr(Category, _builtin, Category(_builtin.lower()))
+
+BUILTIN_CATEGORIES: Final[tuple[Category, ...]] = tuple(
+    getattr(Category, name) for name in Category.__annotations__
+)
+"""The categories every database starts with, in declaration order."""

@@ -9,7 +9,7 @@ import pandas as pd
 import yaml
 
 from budget_forecaster.core.amount import Amount
-from budget_forecaster.core.types import Category, CategorySource
+from budget_forecaster.core.types import BUILTIN_CATEGORIES, Category, CategorySource
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
 from budget_forecaster.infrastructure.bank_sources.file_export_adapter import (
     FileExportAdapterBase,
@@ -21,8 +21,8 @@ from budget_forecaster.services.operation.historic_operation_factory import (
 # Path to the external category mapping file
 DEFAULT_MAPPING_PATH = Path(__file__).parent / "category_mapping.yaml"
 
-# Build reverse lookup from Category values to Category enum
-_CATEGORY_BY_VALUE: dict[str, Category] = {cat.value: cat for cat in Category}
+# The mapping file names built-in categories by their key
+_CATEGORY_BY_VALUE: dict[str, Category] = {cat: cat for cat in BUILTIN_CATEGORIES}
 
 
 def normalize_text(text: str) -> str:

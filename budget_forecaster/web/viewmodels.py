@@ -22,6 +22,7 @@ from budget_forecaster.core.duration import (
     unit_to_relativedelta,
 )
 from budget_forecaster.core.types import Category, LinkType, PlannedOperationId
+from budget_forecaster.domain.category.category_catalog import CategoryCatalog
 from budget_forecaster.domain.operation.budget import Budget
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
 from budget_forecaster.domain.operation.operation_range import (
@@ -43,7 +44,6 @@ from budget_forecaster.services.operation.link_candidates import (
     AmountMatch,
     amount_match,
 )
-from budget_forecaster.web.formatting import category_name
 from budget_forecaster.web.forms import month_field
 from budget_forecaster.web.linking import build_candidates
 
@@ -195,9 +195,11 @@ def _row(key: str, data: CategoryBudget) -> CategoryRow:
     )
 
 
-def _sorted_rows(rows: list[CategoryRow]) -> tuple[CategoryRow, ...]:
-    # Expenses before incomes, then alphabetical by translated name.
-    return tuple(sorted(rows, key=lambda r: (r.is_income, category_name(r.key))))
+def _sorted_rows(
+    rows: list[CategoryRow], catalog: CategoryCatalog
+) -> tuple[CategoryRow, ...]:
+    # Expenses before incomes, then alphabetical by name.
+    return tuple(sorted(rows, key=lambda r: (r.is_income, catalog.name(r.key))))
 
 
 def _find_summary(
@@ -235,9 +237,10 @@ def build_month_view(app: ApplicationService, month: date) -> MonthView:
     rows = [_row(key, data) for key, data in categories.items()]
 
     forecasted = [r for r in rows if r.is_forecasted]
-    planned_expenses = _sorted_rows([r for r in forecasted if not r.is_income])
-    planned_income = _sorted_rows([r for r in forecasted if r.is_income])
-    unforecasted = _sorted_rows([r for r in rows if not r.is_forecasted])
+    catalog = app.category_catalog()
+    planned_expenses = _sorted_rows([r for r in forecasted if not r.is_income], catalog)
+    planned_income = _sorted_rows([r for r in forecasted if r.is_income], catalog)
+    unforecasted = _sorted_rows([r for r in rows if not r.is_forecasted], catalog)
 
     exp = _side_totals(rows, is_income=False)
     inc = _side_totals(rows, is_income=True)
@@ -328,12 +331,6 @@ class TargetFormView(NamedTuple):
     keywords: str
     approx_days: str
     approx_ratio: str
-
-    @property
-    def category_value(self) -> str:
-        """The category as the ledger's filter reads it, empty if unknown."""
-        member = Category.__members__.get(self.category)
-        return member.value if member is not None else ""
 
 
 def _amount_field(value: float) -> str:
@@ -438,7 +435,7 @@ def build_target_form(
         target_id=target.id,
         description=target.description,
         amount=_amount_field(target.amount),
-        category=target.category.name,
+        category=target.category,
         start_date=target.date_range.start_date.strftime("%Y-%m-%d"),
         duration_value=duration_value,
         duration_unit=duration_unit,
@@ -471,13 +468,11 @@ class SplitSeed(NamedTuple):
 
 
 def monthly_budget_form(
-    form: TargetFormView, amount: str, today: date
+    form: TargetFormView, amount: str, today: date, catalog: CategoryCatalog
 ) -> TargetFormView:
     """A new budget form turned into a monthly budget of amount from this month."""
     return form._replace(
-        description=Category[form.category].display_name
-        if form.category in Category.__members__
-        else "",
+        description=catalog.name(form.category) if form.category in catalog else "",
         amount=amount,
         start_date=today.replace(day=1).isoformat(),
         recurring=True,
@@ -531,7 +526,7 @@ def build_planned_form_from_operation(operation: HistoricOperation) -> TargetFor
         target_id=None,
         description=name or operation.description,
         amount=_amount_field(float(operation.amount)),
-        category=operation.category.name,
+        category=operation.category,
         start_date=operation.operation_date.strftime("%Y-%m-%d"),
         duration_value=duration_value,
         duration_unit=duration_unit,
@@ -560,7 +555,7 @@ def build_operation_seed(
         label=operation.description,
         duplicate=_duplicate_hint(app, operation),
         late_occurrences=operation.operation_date < date.today() - LATE_HORIZON,
-        uncategorized=operation.category is Category.UNCATEGORIZED,
+        uncategorized=operation.category == Category.UNCATEGORIZED,
     )
 
 
@@ -578,7 +573,7 @@ def _duplicate_hint(
     for candidate in build_candidates(app, operation, "planned"):
         if candidate.score < _DUPLICATE_MIN_SCORE:
             return None
-        if candidate.category_key != operation.category.name:
+        if candidate.category_key != operation.category:
             continue
         target = app.get_planned_operation_by_id(candidate.target_id)
         paid = target.date_range.current_date_range(
@@ -697,7 +692,7 @@ def _target_row(kind: str, target: Target) -> TargetRow:
         id=target.id or 0,
         description=target.description,
         amount=float(target.amount),
-        category=target.category.value,
+        category=target.category,
         period_label=_period_label(target.date_range),
         range_label=_range_label(target.date_range),
         active=_is_active(target.date_range, date.today()),
@@ -740,7 +735,7 @@ class CategoryDetailView(NamedTuple):
     """The Mois drill-down: a category's planned sources + attributed operations."""
 
     category: str  # Category value, as used in the URL
-    category_key: str  # Category member name, for prefilling the add form
+    category_key: str  # Category key, for prefilling the add form
     month: date
     sources: tuple[SourceRow, ...]
     operations: tuple[AttributedOpRow, ...]
@@ -760,7 +755,7 @@ def build_category_detail(
 ) -> CategoryDetailView:
     """Assemble the drill-down for one category in one month."""
     detail = app.get_category_detail(category, month)
-    category_key = detail["category"].name
+    category_key = detail["category"]
     sources = tuple(
         SourceRow(
             kind=(

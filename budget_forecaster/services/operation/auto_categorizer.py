@@ -8,6 +8,7 @@ repeat its own mistakes.
 """
 
 from collections import defaultdict
+from collections.abc import Container
 from typing import Final, Iterable, Mapping
 
 from budget_forecaster.core.types import Category, CategorySource, OperationId
@@ -106,17 +107,26 @@ def auto_categorize(
     operations: tuple[HistoricOperation, ...],
     planned_matchers: tuple[OperationMatcher, ...],
     linked_categories: Mapping[OperationId, Category] | None = None,
+    *,
+    categories: Container[Category],
 ) -> tuple[HistoricOperation, ...]:
     """Guess a category for each uncategorized operation not left so by hand.
 
     `linked_categories` gives the category of the target each linked operation
-    is linked to. Returns only the operations that received a category.
+    is linked to. `categories` are the ones the user can pick: an operation
+    filed under another one, such as a bank file mapping to a deleted category,
+    counts as uncategorized and goes back to Uncategorized if nothing guesses
+    better. Returns only the operations whose category changed.
     """
     linked_categories = linked_categories or {}
     history = _history_categories(operations)
     categorized: list[HistoricOperation] = []
     for operation in operations:
-        if (
+        if unknown := operation.category not in categories:
+            operation = operation.replace(
+                category=Category.UNCATEGORIZED, category_source=None
+            )
+        elif (
             operation.category != Category.UNCATEGORIZED
             or operation.is_categorized_by_hand
         ):
@@ -130,9 +140,14 @@ def auto_categorize(
             source = CategorySource.PLANNED
         elif key is not None and (category := history.get(key)) is not None:
             source = CategorySource.HISTORY
-        elif key is not None and (category := rule_category(key[0])) is not None:
+        elif (
+            key is not None
+            and (category := rule_category(key[0], categories)) is not None
+        ):
             source = CategorySource.RULE
         else:
+            if unknown:
+                categorized.append(operation)
             continue
         categorized.append(operation.replace(category=category, category_source=source))
     return tuple(categorized)

@@ -539,7 +539,7 @@ class TestFixes:
 
         assert fix == GapFix(
             label="Create a monthly budget of 120\u00a0EUR",
-            url="/targets/budget/new?category=GROCERIES&amount=-120"
+            url="/targets/budget/new?category=groceries&amount=-120"
             "&return_to=%2Ftrends%23gaps",
         )
 
@@ -550,11 +550,14 @@ class TestFixes:
         )
 
     def test_uncategorized_spending_gets_no_budget(self) -> None:
-        """The fix there is to categorize, not to plan."""
+        """The fix there is to categorize, not to plan.
+
+        The key is built as the database builds it, not taken from the constant.
+        """
         assert (
             _fix_of(
                 _item(GapCause.UNPLANNED_EXPENSE, (-100.0,) * 4)._replace(
-                    category=Category.UNCATEGORIZED
+                    category=Category("uncategorized")
                 )
             )
             is None

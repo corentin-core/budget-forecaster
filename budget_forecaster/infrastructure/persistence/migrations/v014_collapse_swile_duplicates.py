@@ -20,7 +20,7 @@ from budget_forecaster.domain.operation.transaction_key import transaction_key
 
 logger = logging.getLogger(__name__)
 
-_UNCATEGORIZED = Category.UNCATEGORIZED.value
+_UNCATEGORIZED = Category.UNCATEGORIZED
 _FRENCH_CREDIT_LABEL = "Crédit titres-resto"
 _ENGLISH_CREDIT_LABEL = "Meal vouchers credit"
 

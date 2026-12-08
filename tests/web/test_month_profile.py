@@ -21,7 +21,7 @@ def _canteen_form(start: date, **fields: str) -> dict[str, str]:
     return {
         "description": "Canteen",
         "amount": "-60",
-        "category": "CHILDCARE",
+        "category": "childcare",
         "start_date": start.isoformat(),
         "recurring": "yes",
         "period_value": "1",
@@ -106,7 +106,7 @@ class TestEditForm:
             "/targets/budget",
             data={
                 **_canteen_form(date(2026, 1, 1), month_12="50"),
-                "category": "GROCERIES",
+                "category": "groceries",
                 "duration_value": "1",
                 "duration_unit": "months",
             },

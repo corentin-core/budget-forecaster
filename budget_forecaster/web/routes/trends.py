@@ -9,12 +9,12 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
 from budget_forecaster.core.types import Category
+from budget_forecaster.domain.category.category_catalog import CategoryCatalog
 from budget_forecaster.i18n import _
 from budget_forecaster.services.application_service import ApplicationService
 from budget_forecaster.services.operation.operation_service import OperationFilter
 from budget_forecaster.web.dependencies import get_app_service
 from budget_forecaster.web.formatting import (
-    category_name,
     format_date,
     format_eur,
     format_eur_rounded,
@@ -217,7 +217,7 @@ def _sparkline(
 
 
 def _grouped_expenses(
-    amounts: dict[Category, float], threshold: float
+    amounts: dict[Category, float], threshold: float, catalog: CategoryCatalog
 ) -> tuple[GroupedExpense, ...]:
     """Order expenses desc and fold sub-threshold categories into one 'Other' entry.
 
@@ -237,11 +237,11 @@ def _grouped_expenses(
         share = amount / grand_total * 100
         if cat == Category.OTHER:
             folded_real_other = True
-            folded.append((category_name(str(cat)), amount))
+            folded.append((catalog.name(cat), amount))
         elif share < threshold:
-            folded.append((category_name(str(cat)), amount))
+            folded.append((catalog.name(cat), amount))
         else:
-            kept.append(GroupedExpense(category_name(str(cat)), amount))
+            kept.append(GroupedExpense(catalog.name(cat), amount))
     if not folded:
         return tuple(kept)
     if len(folded) == 1 and not folded_real_other:
@@ -295,7 +295,9 @@ def _breakdown(app: ApplicationService, months: int) -> Breakdown:
     )
     totals = app.get_category_totals(criteria)
     amounts = {category: abs(total) for category, total in totals.items() if total != 0}
-    entries = _grouped_expenses(amounts, app.expense_breakdown_threshold)
+    entries = _grouped_expenses(
+        amounts, app.expense_breakdown_threshold, app.category_catalog()
+    )
     total = sum(entry.amount for entry in entries)
     slices = _slices(entries, total, months)
     return Breakdown(slices, total, _PIE_RADIUS, round(_PIE_CIRCUMFERENCE, 2))

@@ -12,6 +12,7 @@ from budget_forecaster.web.alerts import (
     swile_reconnect_alert,
     sync_failure_alert,
 )
+from budget_forecaster.web.formatting import sorted_categories
 
 
 def render_template(
@@ -33,6 +34,10 @@ def render_template(
         "swile_alert": swile_reconnect_alert(request.app.state.repository),
         "today": date.today(),
         "uncat_count": request.app.state.app_service.count_uncategorized_operations(),
+        "category_catalog": (
+            catalog := request.app.state.app_service.category_catalog()
+        ),
+        "categories": sorted_categories(catalog),
         **context,
     }
     if "overdue_count" not in ctx:

@@ -35,6 +35,7 @@ from budget_forecaster.core.types import (
     TargetId,
 )
 from budget_forecaster.domain.account.account import Account
+from budget_forecaster.domain.category.category_catalog import CategoryEntry
 from budget_forecaster.domain.operation.budget import Budget
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
 from budget_forecaster.domain.operation.iteration_resolution import IterationResolution
@@ -303,7 +304,7 @@ class SqliteRepository(RepositoryInterface):
                     op.unique_id,
                     account_id,
                     op.description,
-                    op.category.value,
+                    op.category,
                     op.operation_date.isoformat(),
                     op.amount,
                     op.currency,
@@ -356,7 +357,7 @@ class SqliteRepository(RepositoryInterface):
                WHERE unique_id = ?""",
             (
                 operation.description,
-                operation.category.value,
+                operation.category,
                 operation.category_source,
                 operation.operation_date.isoformat(),
                 operation.amount,
@@ -427,7 +428,7 @@ class SqliteRepository(RepositoryInterface):
                     budget.description,
                     budget.amount,
                     budget.currency,
-                    budget.category.value,
+                    budget.category,
                     date_range_data["start_date"],
                     date_range_data["duration_value"],
                     date_range_data["duration_unit"],
@@ -449,7 +450,7 @@ class SqliteRepository(RepositoryInterface):
                 budget.description,
                 budget.amount,
                 budget.currency,
-                budget.category.value,
+                budget.category,
                 date_range_data["start_date"],
                 date_range_data["duration_value"],
                 date_range_data["duration_unit"],
@@ -570,7 +571,7 @@ class SqliteRepository(RepositoryInterface):
                     op.description,
                     op.amount,
                     op.currency,
-                    op.category.value,
+                    op.category,
                     date_range_data["start_date"],
                     date_range_data["period_value"],
                     date_range_data["period_unit"],
@@ -593,7 +594,7 @@ class SqliteRepository(RepositoryInterface):
                 op.description,
                 op.amount,
                 op.currency,
-                op.category.value,
+                op.category,
                 date_range_data["start_date"],
                 date_range_data["period_value"],
                 date_range_data["period_unit"],
@@ -903,6 +904,41 @@ class SqliteRepository(RepositoryInterface):
                WHERE target_type = ? AND target_id = ?""",
             (target_type, target_id),
         )
+
+    # Category methods
+
+    def get_categories(self) -> tuple[CategoryEntry, ...]:
+        """Get every category with the name the user gave it."""
+        conn = self._get_connection()
+        rows = conn.execute("SELECT key, label FROM categories ORDER BY rowid")
+        return tuple(CategoryEntry(Category(row["key"]), row["label"]) for row in rows)
+
+    @_atomic
+    def add_category(self, entry: CategoryEntry) -> None:
+        """Store a new category."""
+        conn = self._get_connection()
+        conn.execute(
+            "INSERT INTO categories (key, label) VALUES (?, ?)",
+            (entry.category, entry.label),
+        )
+
+    @_atomic
+    def rename_category(self, category: Category, label: str) -> None:
+        """Give a category a new name."""
+        conn = self._get_connection()
+        conn.execute("UPDATE categories SET label = ? WHERE key = ?", (label, category))
+
+    @_atomic
+    def delete_category(self, category: Category, replacement: Category) -> None:
+        """Delete a category, moving everything filed under it to another."""
+        conn = self._get_connection()
+        for statement in (
+            "UPDATE operations SET category = ? WHERE category = ?",
+            "UPDATE planned_operations SET category = ? WHERE category = ?",
+            "UPDATE budgets SET category = ? WHERE category = ?",
+        ):
+            conn.execute(statement, (replacement, category))
+        conn.execute("DELETE FROM categories WHERE key = ?", (category,))
 
     # Settings methods
 

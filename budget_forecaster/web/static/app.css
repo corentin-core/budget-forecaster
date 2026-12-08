@@ -1976,6 +1976,17 @@ a.link-tag:focus-visible {
   gap: var(--sp-8);
   flex-wrap: wrap;
 }
+/* The new category's name takes the row, its button stays beside it. */
+.category-add {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  margin-bottom: var(--sp-12);
+}
+.category-add input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .import-result {
   margin: var(--sp-12) 0 0;
   font-size: var(--fs-sm);

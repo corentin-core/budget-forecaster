@@ -165,6 +165,13 @@ class TestSeededForm:
         old = _unlinked(client, date_to=two_months_ago.isoformat())
         assert "apparaîtront en retard" in _seeded_page(client, old)
 
+    def test_asks_to_categorize_an_uncategorized_operation_first(
+        self, client: TestClient
+    ) -> None:
+        """Occurrences only match in the same category, so it says so."""
+        operation = _unlinked(client, uncategorized="true")
+        assert "Catégorisez d" in _seeded_page(client, operation)
+
     def test_says_nothing_about_lateness_for_a_recent_operation(
         self, client: TestClient
     ) -> None:

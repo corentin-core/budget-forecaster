@@ -39,7 +39,7 @@ def _gym_form(start: date, period_unit: str, end: date | None) -> dict[str, str]
     return {
         "description": "Gym",
         "amount": "-30",
-        "category": "OTHER",
+        "category": "other",
         "start_date": start.isoformat(),
         "recurring": "yes",
         "period_value": "1",
@@ -95,7 +95,7 @@ class TestPage:
             data={
                 "description": "One-off",
                 "amount": "-300",
-                "category": "GROCERIES",
+                "category": "groceries",
                 "start_date": "2026-01-01",
                 "duration_value": "1",
                 "duration_unit": "months",

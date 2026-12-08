@@ -21,7 +21,7 @@ from budget_forecaster.infrastructure.persistence.sqlite_repository import (
 _RECURRING_BUDGET = {
     "description": "Test Budget",
     "amount": "-300",
-    "category": "GROCERIES",
+    "category": "groceries",
     "start_date": "2026-01-01",
     "duration_value": "1",
     "duration_unit": "months",
@@ -128,7 +128,7 @@ class TestTargetCrud:
             data={
                 "description": "Test Planned",
                 "amount": "-90",
-                "category": "OTHER",
+                "category": "other",
                 "start_date": "2026-02-15",
                 "recurring": "yes",
                 "period_value": "1",
@@ -653,7 +653,7 @@ class TestDrilldownAndReload:
             data={
                 **_RECURRING_BUDGET,
                 "description": "Reload Probe",
-                "category": "GIFTS",
+                "category": "gifts",
                 "amount": "-123.45",
                 "start_date": this_month.strftime("%Y-%m-01"),
                 "return_to": "/targets",
@@ -857,7 +857,7 @@ class TestPrefilledFromAGap:
 
     def test_new_budget_from_an_amount(self, client: TestClient) -> None:
         """An amount makes a monthly budget of the category, from this month."""
-        html = client.get("/targets/budget/new?category=GROCERIES&amount=-120").text
+        html = client.get("/targets/budget/new?category=groceries&amount=-120").text
 
         first_day = date.today().replace(day=1).isoformat()
         assert re.search(r'name="amount"[^>]*value="-120"', html)

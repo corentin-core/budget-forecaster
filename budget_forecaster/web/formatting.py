@@ -5,10 +5,12 @@ French conventions: narrow no-break space for thousands, comma decimal.
 
 import unicodedata
 from datetime import date, datetime
+from typing import Any
 
-from jinja2 import Environment
+from jinja2 import Environment, pass_context
 
 from budget_forecaster.core.types import Category
+from budget_forecaster.domain.category.category_catalog import CategoryCatalog
 from budget_forecaster.i18n import _
 
 _THIN_SPACE = " "
@@ -101,12 +103,11 @@ def format_filesize(num_bytes: int) -> str:
     return f"{size:.1f}".replace(".", ",") + f"{_NBSP}Go"
 
 
-def category_name(key: str) -> str:
-    """Translate a category identifier to its display name, or echo it back."""
-    try:
-        return Category(key).display_name
-    except ValueError:
-        return key
+@pass_context
+def category_name(context: Any, key: str) -> str:
+    """The name shown for a category key, from the catalog the page renders with."""
+    catalog: CategoryCatalog = context["category_catalog"]
+    return catalog.name(key)
 
 
 def _fold(text: str) -> str:
@@ -117,13 +118,13 @@ def _fold(text: str) -> str:
     return stripped.casefold()
 
 
-def sorted_categories() -> tuple[Category, ...]:
-    """Categories ordered by display name for dropdowns, accents folded.
+def sorted_categories(catalog: CategoryCatalog) -> tuple[Category, ...]:
+    """Categories ordered by name for dropdowns, accents folded.
 
-    Sorted per call: display_name is locale-aware, so the order must follow the
-    active language, not whatever was active at import time.
+    Sorted per call: built-in names follow the active language, and the user
+    renames categories.
     """
-    return tuple(sorted(Category, key=lambda c: _fold(c.display_name)))
+    return tuple(sorted(catalog, key=lambda c: _fold(catalog.name(c))))
 
 
 def register_filters(env: Environment) -> None:

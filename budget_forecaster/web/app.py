@@ -73,6 +73,7 @@ from budget_forecaster.web.enrollment import (
 from budget_forecaster.web.rendering import render_template
 from budget_forecaster.web.routes import (
     bank,
+    categories,
     home,
     month,
     operations,
@@ -235,6 +236,7 @@ def create_app(config_path: Path | None = None) -> FastAPI:
     app.include_router(trends.router)
     app.include_router(overdue.router)
     app.include_router(settings.router)
+    app.include_router(categories.router)
     app.include_router(bank.router)
     app.include_router(swile.router)
     return app

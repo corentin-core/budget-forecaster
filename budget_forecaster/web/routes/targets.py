@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from budget_forecaster.core.types import LinkType
+from budget_forecaster.core.types import Category, LinkType
 from budget_forecaster.domain.operation.historic_operation import HistoricOperation
 from budget_forecaster.domain.operation.planned_operation import PlannedOperation
 from budget_forecaster.exceptions import BudgetForecasterError
@@ -23,7 +23,6 @@ from budget_forecaster.i18n import _
 from budget_forecaster.services.application_service import ApplicationService
 from budget_forecaster.web import forms, linking
 from budget_forecaster.web.dependencies import get_app_service, refresh_forecast
-from budget_forecaster.web.formatting import sorted_categories
 from budget_forecaster.web.linked_history import (
     HISTORY_STEP_MONTHS,
     build_linked_history,
@@ -122,7 +121,6 @@ async def targets_list(
         query=filters.query,
         category=filters.category,
         active_only=filters.active_only,
-        categories=sorted_categories(),
         currency=app.currency,
     )
 
@@ -157,7 +155,7 @@ async def new_target(
     kind: str,
     request: Request,
     app: ApplicationService = Depends(get_app_service),
-    category: str = "OTHER",
+    category: str = Category.OTHER,
     return_to: str = "/targets",
     from_operation: int = 0,
 ) -> Response:
@@ -174,7 +172,9 @@ async def new_target(
         if kind != _PLANNED and _is_amount(
             amount := request.query_params.get("amount", "")
         ):
-            form = monthly_budget_form(form, amount, date.today())
+            form = monthly_budget_form(
+                form, amount, date.today(), app.category_catalog()
+            )
         seed = None
     else:
         form = build_planned_form_from_operation(operation)
@@ -196,7 +196,7 @@ async def edit_target(
     """
     _require_kind(kind)
     target = _get_target(app, kind, target_id)
-    form = build_target_form(kind, target, default_category="OTHER")
+    form = build_target_form(kind, target, default_category=Category.OTHER)
     return _render_edit(request, app, form, _safe_return_to(return_to))
 
 
@@ -212,7 +212,7 @@ async def target_history(
     decisions taken on its occurrences."""
     _require_kind(kind)
     target = _get_target(app, kind, target_id)
-    form = build_target_form(kind, target, default_category="OTHER")
+    form = build_target_form(kind, target, default_category=Category.OTHER)
     try:
         months = int(request.query_params.get("months", HISTORY_STEP_MONTHS))
     except ValueError:
@@ -279,7 +279,7 @@ def _render_occurrence(
         request,
         "fragments/occurrence_row.html",
         active="targets",
-        form=build_target_form(ref.kind, target, default_category="OTHER"),
+        form=build_target_form(ref.kind, target, default_category=Category.OTHER),
         occ=occ,
         currency=app.currency,
         months=ref.months,
@@ -467,7 +467,7 @@ async def split_target(
             )
     except (forms.FormError, ValueError) as exc:
         form = build_target_form(
-            kind, _get_target(app, kind, target_id), default_category="OTHER"
+            kind, _get_target(app, kind, target_id), default_category=Category.OTHER
         )
         return _render_edit(
             request,
@@ -495,13 +495,17 @@ async def _write(
     is_planned = kind == _PLANNED
     try:
         if is_planned:
-            op = forms.parse_planned(submitted, app.currency, target_id)
+            op = forms.parse_planned(
+                submitted, app.currency, target_id, app.category_catalog()
+            )
             if action == "create":
                 _link_source(app, submitted, app.add_planned_operation(op))
             else:
                 app.update_planned_operation(op)
         else:
-            budget = forms.parse_budget(submitted, app.currency, target_id)
+            budget = forms.parse_budget(
+                submitted, app.currency, target_id, app.category_catalog()
+            )
             if action == "create":
                 app.add_budget(budget)
             else:
@@ -561,14 +565,12 @@ def _render_edit(
     error: str = "",
     seed: OperationSeed | None = None,
 ) -> Response:
-    categories = tuple((cat.name, cat.display_name) for cat in sorted_categories())
     return render_template(
         request,
         "target_edit.html",
         # Seeded from an operation, the user is mid-flow out of Opérations.
         active="operations" if seed else "targets",
         form=form,
-        categories=categories,
         return_to=return_to,
         error=error,
         currency=app.currency,

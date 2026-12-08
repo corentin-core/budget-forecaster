@@ -62,8 +62,8 @@
     <label class="field">
       <span>{{ _("Category") }}</span>
       <select name="category">
-        {% for name, display in categories %}
-          <option value="{{ name }}" {{ 'selected' if form.category == name }}>{{ display }}</option>
+        {% for c in categories %}
+          <option value="{{ c }}" {{ 'selected' if form.category == c }}>{{ c | category_name }}</option>
         {% endfor %}
       </select>
       {% if seed and seed.uncategorized %}

@@ -75,3 +75,10 @@ class OperationNotFoundError(BudgetForecasterError):
     def __init__(self, operation_id: int) -> None:
         super().__init__(f"Operation not found: {operation_id}")
         self.operation_id = operation_id
+
+
+class CategoryError(BudgetForecasterError):
+    """A category cannot be created, renamed or deleted as asked.
+
+    The message is translated, ready to show to the user.
+    """

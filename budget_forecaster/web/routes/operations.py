@@ -15,7 +15,6 @@ from budget_forecaster.services.application_service import ApplicationService
 from budget_forecaster.services.operation.operation_service import OperationFilter
 from budget_forecaster.web import linking
 from budget_forecaster.web.dependencies import get_app_service, refresh_forecast
-from budget_forecaster.web.formatting import sorted_categories
 from budget_forecaster.web.redirects import safe_local_path
 from budget_forecaster.web.rendering import render_template
 
@@ -59,12 +58,13 @@ def _date(value: str) -> date | None:
 
 
 def _category(value: str) -> Category | None:
-    if not value:
-        return None
-    try:
-        return Category(value)
-    except ValueError:
-        return None
+    return Category(value) if value else None
+
+
+def _known_category(app: ApplicationService, value: str) -> Category | None:
+    """The category to file operations under, None if the user cannot pick it."""
+    category = _category(value)
+    return category if category in app.category_catalog() else None
 
 
 # One argument per query parameter: FastAPI reads the ledger filters from them.
@@ -204,7 +204,6 @@ async def list_operations(
         template,
         active="operations",
         rows=rows,
-        categories=sorted_categories(),
         filters=filters,
         currency=app.currency,
         total=total,
@@ -233,7 +232,6 @@ async def operation_detail(
         active="operations",
         operation=operation,
         current=linking.current_link(app, operation_id),
-        categories=sorted_categories(),
         currency=app.currency,
         return_to=_safe_back(return_to),
         note_max=_NOTE_MAX_LENGTH,
@@ -378,7 +376,7 @@ async def categorize_one(
     the badge refreshed out of band.
     """
     form = await request.form()
-    if (category := _category(str(form.get("category", "")))) is None:
+    if (category := _known_category(app, str(form.get("category", "")))) is None:
         return Response(status_code=400)
     app.categorize_operations((operation_id,), category)
     app.save_operation_changes()
@@ -390,14 +388,12 @@ async def categorize_one(
             "fragments/detail_cat_and_badge.html",
             active="operations",
             operation=operation,
-            categories=sorted_categories(),
         )
     return render_template(
         request,
         "fragments/row_and_badge.html",
         active="operations",
         row=_rows(app, (operation,))[0],
-        categories=sorted_categories(),
         currency=app.currency,
         query=_query(filters),
     )
@@ -440,7 +436,6 @@ async def confirm_one(
         "fragments/ledger_row.html",
         active="operations",
         row=_rows(app, (app.get_operation_by_id(operation_id),))[0],
-        categories=sorted_categories(),
         currency=app.currency,
         query=_query(filters),
     )
@@ -483,7 +478,7 @@ async def categorize_bulk(
     """Categorize the selected operations; re-render the ledger + badge."""
     form = await request.form()
     filters = filters_from_form(form)
-    category = _category(str(form.get("bulk_category", "")))
+    category = _known_category(app, str(form.get("bulk_category", "")))
     if category is None or not (ids := _selected_ids(form)):
         return _back_to_ledger(filters)
     app.categorize_operations(ids, category)
@@ -502,7 +497,6 @@ def _ledger_area(
         "fragments/area_and_badge.html",
         active="operations",
         rows=_rows(app, matches[:_PAGE_SIZE]),
-        categories=sorted_categories(),
         filters=filters,
         currency=app.currency,
         total=len(matches),

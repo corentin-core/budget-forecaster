@@ -7,7 +7,7 @@ translated, user-facing message.
 """
 
 import math
-from collections.abc import Mapping
+from collections.abc import Container, Mapping
 from datetime import date, datetime, timedelta
 from typing import NamedTuple
 
@@ -66,11 +66,10 @@ def _amount(form: Form, currency: str) -> Amount:
     return parse_amount(form.get("amount", ""), currency)
 
 
-def _category(form: Form) -> Category:
-    try:
-        return Category[form.get("category", "").strip()]
-    except KeyError as exc:
-        raise FormError(_("Invalid category")) from exc
+def _category(form: Form, categories: Container[Category]) -> Category:
+    if (category := Category(form.get("category", "").strip())) not in categories:
+        raise FormError(_("Invalid category"))
+    return category
 
 
 def _required_date(form: Form, key: str) -> date:
@@ -137,7 +136,12 @@ def _description(form: Form) -> str:
     return description
 
 
-def parse_budget(form: Form, currency: str, budget_id: BudgetId | None) -> Budget:
+def parse_budget(
+    form: Form,
+    currency: str,
+    budget_id: BudgetId | None,
+    categories: Container[Category],
+) -> Budget:
     """Build a Budget from the edit form, or raise FormError."""
     start = _required_date(form, "start_date")
     duration = _duration(form, "duration_value", "duration_unit")
@@ -155,7 +159,7 @@ def parse_budget(form: Form, currency: str, budget_id: BudgetId | None) -> Budge
     else:
         date_range = inner
 
-    description, category = _description(form), _category(form)
+    description, category = _description(form), _category(form, categories)
     amount = _amount(form, currency)
     month_amounts = _month_amounts(form, currency, amount, date_range)
     try:
@@ -173,7 +177,10 @@ def parse_budget(form: Form, currency: str, budget_id: BudgetId | None) -> Budge
 
 
 def parse_planned(
-    form: Form, currency: str, op_id: PlannedOperationId | None
+    form: Form,
+    currency: str,
+    op_id: PlannedOperationId | None,
+    categories: Container[Category],
 ) -> PlannedOperation:
     """Build a PlannedOperation from the edit form, or raise FormError."""
     start = _required_date(form, "start_date")
@@ -195,7 +202,7 @@ def parse_planned(
         record_id=op_id,
         description=_description(form),
         amount=amount,
-        category=_category(form),
+        category=_category(form, categories),
         date_range=date_range,
         month_amounts=_month_amounts(form, currency, amount, date_range),
     )

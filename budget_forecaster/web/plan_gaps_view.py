@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 from dateutil.relativedelta import relativedelta
 
 from budget_forecaster.core.types import Category
+from budget_forecaster.domain.category.category_catalog import CategoryCatalog
 from budget_forecaster.domain.operation.budget import Budget
 from budget_forecaster.domain.operation.planned_operation import PlannedOperation
 from budget_forecaster.i18n import _
@@ -14,7 +15,6 @@ from budget_forecaster.services.application_service import ApplicationService
 from budget_forecaster.services.forecast.forecast_service import REVIEWED_MONTHS
 from budget_forecaster.services.forecast.plan_gaps import GapCause, GapItem, PlanGaps
 from budget_forecaster.web.formatting import (
-    category_name,
     format_date,
     format_eur,
     format_eur_rounded,
@@ -171,7 +171,7 @@ def _url(item: GapItem, gaps: PlanGaps, back: str) -> str:
     last_day = gaps.months[-1] + relativedelta(months=1, days=-1)
     return "/operations?" + urlencode(
         {
-            "category": item.category.value,
+            "category": item.category,
             "date_from": gaps.months[0].isoformat(),
             "date_to": last_day.isoformat(),
             "unlinked": "true",
@@ -297,13 +297,13 @@ def _new_budget_fix(item: GapItem, gaps: PlanGaps, fix: _FixContext) -> GapFix |
     """Plan a monthly budget for a category spent in half the months or more."""
     present = sum(1 for amount in item.actual if round(amount, 2))
     amount = round(item.total / len(gaps.months))
-    if item.category is Category.UNCATEGORIZED or not amount:
+    if item.category == Category.UNCATEGORIZED or not amount:
         return None
     if 2 * present < len(gaps.months):
         return None
     query = urlencode(
         {
-            "category": item.category.name,
+            "category": item.category,
             "amount": amount,
             "return_to": fix.back,
         }
@@ -332,11 +332,13 @@ def _fix(item: GapItem, gaps: PlanGaps, fix: _FixContext) -> GapFix | None:
     return None
 
 
-def _row(item: GapItem, gaps: PlanGaps, fix: _FixContext) -> GapRow:
+def _row(
+    item: GapItem, gaps: PlanGaps, fix: _FixContext, catalog: CategoryCatalog
+) -> GapRow:
     name = (
         item.target.description
         if item.target is not None
-        else category_name(item.category.value)
+        else catalog.name(item.category)
     )
     cause = _cause_labels()[item.cause][1]
     if item.cause is GapCause.BUDGET and sum(item.planned) > 0:
@@ -412,6 +414,7 @@ def build_gap_card(
     period = min(period, periods[-1])
     gaps = widest if period == max(GAP_PERIODS) else app.get_plan_gaps(period)
     labels = _cause_labels()
+    catalog = app.category_catalog()
     averages = gaps.cause_averages()
     # A gap that rounds to nothing a month is noise, not a lead.
     worth = [
@@ -454,7 +457,7 @@ def build_gap_card(
             for chip, color in _COLORS.items()
             if round(averages[chip]) != 0
         ),
-        rows=tuple(_row(item, gaps, fix) for item in items),
+        rows=tuple(_row(item, gaps, fix, catalog) for item in items),
         item_count=len(worth),
         bars=_bars(gaps),
         zero_pct=round(_scale(gaps)[1], 1),

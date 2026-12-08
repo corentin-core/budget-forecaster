@@ -21,7 +21,7 @@ from budget_forecaster.domain.operation import cross_source
 
 logger = logging.getLogger(__name__)
 
-_UNCATEGORIZED = Category.UNCATEGORIZED.value
+_UNCATEGORIZED = Category.UNCATEGORIZED
 
 
 class _Op(NamedTuple):
