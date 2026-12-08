@@ -187,6 +187,10 @@ class AggregatedAccount:
             balance_date = max(balance_date, account.balance_date)
             operations.extend(account.operations)
 
+        # With no account yet, the zero balance is known as of today
+        if balance_date == date.min:
+            balance_date = date.today()
+
         return Account(
             name=aggregated_name,
             balance=balance,

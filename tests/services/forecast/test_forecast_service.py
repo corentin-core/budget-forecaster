@@ -461,6 +461,22 @@ class TestComputeReport:
         second_account = mock_analyzer_class.call_args[0][0]
         assert second_account.operations == (operation,)
 
+    def test_empty_account_yields_an_empty_forecast(
+        self, service: ForecastService
+    ) -> None:
+        """An account with no operations, budgets or planned operations computes.
+
+        Regression for #361: the empty budget forecast made pandas raise.
+        """
+        report = service.compute_report()
+
+        assert report.budget_forecast.empty
+        assert not service.get_monthly_summary()
+        assert not service.get_category_statistics()
+        assert {balance for _, balance in service.get_balance_evolution_summary()} == {
+            1000.0
+        }
+
 
 class TestGetBalanceEvolutionSummary:
     """Tests for get_balance_evolution_summary method."""

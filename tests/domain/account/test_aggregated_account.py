@@ -814,6 +814,12 @@ class TestAggregation:
 
         assert agg.account.balance_date == date(2025, 1, 20)
 
+    def test_balance_date_is_today_without_accounts(self) -> None:
+        """With no account yet, the aggregated balance_date is today."""
+        agg = AggregatedAccount("All", [])
+
+        assert agg.account.balance_date == date.today()
+
 
 class TestUpsertResolution:
     """Tests for external-id-first / name-fallback account resolution."""
