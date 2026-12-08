@@ -1,0 +1,15 @@
+{# The note field of the detail page: saved when it changes, Enter included.
+   It swaps itself, so the page around it stays put. #}
+<dd id="op-note">
+  <form class="detail-note-form"
+        hx-post="/operations/{{ operation.unique_id }}/note"
+        hx-trigger="change, submit"
+        hx-target="#op-note"
+        hx-swap="outerHTML"
+        hx-sync="this:drop">
+    <input type="text" class="detail-note" name="note" maxlength="{{ note_max }}"
+           value="{{ operation.note or '' }}" placeholder="{{ _('Add a note') }}"
+           aria-label="{{ _('Note') }}" />
+    {% if saved %}<span class="note-saved" role="status">{{ _("Saved") }}</span>{% endif %}
+  </form>
+</dd>

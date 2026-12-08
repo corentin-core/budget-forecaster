@@ -93,6 +93,8 @@
   --ease: cubic-bezier(0.2, 0, 0.2, 1);
   /* How far a control gives under the finger. */
   --press: translateY(1px);
+  /* How long a passing confirmation stays before it fades. */
+  --hold: 1500ms;
 
   /* --- Layout ---
      Air, in two steps: a phone spends its width on content, a wide screen has
@@ -2426,14 +2428,16 @@ a.link-tag:focus-visible {
   margin: 0;
   padding-left: var(--sp-8);
 }
-.detail-grid dd:has(> .detail-category) {
+.detail-grid dd:has(> .detail-category),
+.detail-grid dd:has(> .detail-note-form) {
   padding-left: 0;
 }
-/* The one editable line of the detail grid, so it wears the form-control look
+/* The editable lines of the detail grid, so they wear the form-control look
    rather than the ledger's dense one. Capped: the grid column is the width left
    over, which a category name never needs. 1rem keeps iOS from zooming the page
-   when the select takes focus. */
-.detail-category {
+   when the field takes focus. */
+.detail-category,
+.detail-note {
   width: 100%;
   max-width: 16rem;
   min-height: var(--control-min-h);
@@ -2444,6 +2448,34 @@ a.link-tag:focus-visible {
   color: var(--text);
   font: inherit;
   font-size: var(--fs-base);
+}
+.detail-note {
+  max-width: 24rem;
+}
+.detail-note::placeholder {
+  color: var(--muted);
+}
+.detail-note-form {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+}
+/* Shown once by the response to a save, then gone. */
+.note-saved {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  animation: note-saved-out var(--dur) var(--ease) var(--hold) forwards;
+}
+@keyframes note-saved-out {
+  to {
+    opacity: 0;
+  }
+}
+.op-note {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  margin-top: var(--sp-2);
 }
 
 /* --- Desktop tweaks --- */

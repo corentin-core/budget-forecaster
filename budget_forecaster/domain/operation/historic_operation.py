@@ -26,10 +26,12 @@ class HistoricOperation(OperationRange):
         operation_date: date,
         source_ref: str | None = None,
         category_source: CategorySource | None = None,
+        note: str | None = None,
     ):
         self._unique_id = unique_id
         self._source_ref = source_ref
         self._category_source = category_source
+        self._note = note
         super().__init__(description, amount, category, SingleDay(operation_date))
 
     @property
@@ -51,6 +53,11 @@ class HistoricOperation(OperationRange):
     def category_source(self) -> CategorySource | None:
         """How the category was set, None when nobody ever set it."""
         return self._category_source
+
+    @property
+    def note(self) -> str | None:
+        """The user's own words on what the operation was, None when unset."""
+        return self._note
 
     @property
     def is_categorized_by_hand(self) -> bool:
@@ -77,6 +84,7 @@ class HistoricOperation(OperationRange):
             operation_date=kwargs.get("operation_date", self.operation_date),
             source_ref=kwargs.get("source_ref", self._source_ref),
             category_source=kwargs.get("category_source", self._category_source),
+            note=kwargs.get("note", self._note),
         )
 
     def __repr__(self) -> str:

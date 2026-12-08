@@ -328,6 +328,10 @@ class ApplicationService:  # pylint: disable=too-many-instance-attributes,too-ma
                 confirmed += 1
         return confirmed
 
+    def set_operation_note(self, operation_id: OperationId, note: str) -> None:
+        """Set the note of an operation; a blank note clears it."""
+        self._operation_service.update_operation(operation_id, note=note)
+
     # -------------------------------------------------------------------------
     # Planned operation CRUD (delegated to ManageTargetsUseCase)
     # -------------------------------------------------------------------------

@@ -125,4 +125,5 @@ from a file export and from the API, a final fallback reconciles a file operatio
 API operation by signed amount and a date within a few days. That cross-source match is
 one-to-one, so two same-day operations from the same source with distinct references are
 both kept. On a match, the API operation is kept and the file operation dropped; the
-survivor adopts the file's category and inherits its link.
+survivor adopts the file's category and inherits its link. It also takes the file's note
+when it has none of its own.

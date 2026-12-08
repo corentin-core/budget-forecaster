@@ -99,6 +99,24 @@ class TestOperationFilter:
         assert len(matches) == 2
         assert all("CARREFOUR" in op.description for op in matches)
 
+    @pytest.mark.parametrize(
+        "search,expected",
+        [("piano", True), ("CHQ", True), ("loyer", False)],
+        ids=["note", "description", "neither"],
+    )
+    def test_search_text_matches_the_note(self, search: str, expected: bool) -> None:
+        """The search looks in the note as well as in the description."""
+        operation = HistoricOperation(
+            unique_id=1,
+            description="CHQ 4521873",
+            amount=Amount(-60.0),
+            category=Category.LEISURE,
+            operation_date=date(2025, 1, 15),
+            note="Cours de Piano",
+        )
+
+        assert OperationFilter(search_text=search).matches(operation) is expected
+
     def test_matches_to_review(self) -> None:
         """The review filter keeps guessed categories only."""
         operations = {
@@ -266,3 +284,28 @@ class TestOperationServiceGaps:
         result = service.update_operation(3)
         assert result.unique_id == 3
         mock_account_manager.replace_operation.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "note,expected",
+        [("  Cours de piano ", "Cours de piano"), ("   ", None), ("", None)],
+        ids=["trimmed", "blank-clears", "empty-clears"],
+    )
+    def test_update_operation_note(
+        self,
+        service: OperationService,
+        mock_account_manager: MagicMock,
+        note: str,
+        expected: str | None,
+    ) -> None:
+        """The note is trimmed, and a blank one clears it."""
+        account = mock_account_manager.account
+        mock_account_manager.account = account._replace(
+            operations=tuple(
+                op.replace(note="old") if op.unique_id == 3 else op
+                for op in account.operations
+            )
+        )
+
+        result = service.update_operation(3, note=note)
+
+        assert result.note == expected

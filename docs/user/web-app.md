@@ -219,6 +219,13 @@ An operation's own page carries the same dropdown, on the Catégorie line. It is
 you have the date, the amount and the link in front of you, so the category can be fixed
 there rather than by finding the row again in the ledger.
 
+The Note line below it takes a few words of your own, for a payment whose bank label
+says nothing, such as a cheque that shows only its number. The note is saved when you
+leave the field or press Enter, and emptying the field removes it. The ledger shows the
+note in grey under the description, and its search box finds an operation by its note as
+well. The note stays when a later sync replaces a file operation with its copy from the
+bank.
+
 To categorize several at once, tick the rows you want. A bar appears at the bottom with
 a category picker; choose one and apply it to the whole selection. It starts on
 "Choisissez une catégorie…", and "Catégoriser" stays out of reach until you pick one, so

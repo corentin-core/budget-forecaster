@@ -20,6 +20,9 @@
       <a class="link-tag" href="/targets/{{ row.target_kind }}/{{ row.target_id }}?return_to={{ back }}"
          aria-label="{{ open_target }}">→ {{ row.target_name }}</a>
     {% endif %}
+    {% if row.operation.note %}
+      <span class="op-note">{{ row.operation.note }}</span>
+    {% endif %}
   </td>
   <td class="num {{ 'positive' if row.operation.amount > 0 else 'negative' }}"
       data-label="{{ _('Amount') }}">{{ row.operation.amount | signed_eur(currency) }}</td>
