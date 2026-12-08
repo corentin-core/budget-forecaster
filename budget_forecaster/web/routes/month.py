@@ -40,7 +40,11 @@ async def month_view(
     if (window := app.get_month_window()) is not None:
         first, last = window
         if (nearest := min(max(parsed, first), last)) != parsed:
-            return RedirectResponse(url=f"/month/{nearest:%Y-%m}", status_code=307)
+            # The query keeps the drill-down a return_to link asked to reopen.
+            query = f"?{request.url.query}" if request.url.query else ""
+            return RedirectResponse(
+                url=f"/month/{nearest:%Y-%m}{query}", status_code=307
+            )
     return render_template(
         request,
         "month.html",

@@ -423,3 +423,16 @@ class TestMonthWindow:
 
         assert response.status_code == 307
         assert response.headers["location"] == f"/month/{nearest:%Y-%m}"
+
+    def test_the_redirect_keeps_the_open_category(
+        self, client: TestClient, window: tuple[date, date]
+    ) -> None:
+        """A return_to link that reopens a drill-down still reopens it."""
+        first = window[0]
+        month = date(first.year - 1, first.month, 1)
+
+        response = client.get(
+            f"/month/{month:%Y-%m}?open=groceries", follow_redirects=False
+        )
+
+        assert response.headers["location"] == f"/month/{first:%Y-%m}?open=groceries"
