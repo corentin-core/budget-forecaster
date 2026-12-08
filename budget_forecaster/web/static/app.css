@@ -691,6 +691,12 @@ table {
 .bar.bad .bar-fill {
   background: color-mix(in srgb, var(--bad) 45%, transparent);
 }
+.bar-unplanned {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--warn) 55%, transparent);
+}
 .bar-pct {
   position: relative;
   font-size: var(--fs-2xs);

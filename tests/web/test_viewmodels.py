@@ -84,29 +84,55 @@ class TestConsumption:
 
     def test_none_when_nothing_planned(self) -> None:
         """No planned amount yields no bar."""
-        assert consumption(-50.0, 0.0, is_income=False) is None
+        assert consumption(-50.0, -50.0, 0.0, is_income=False) is None
 
     def test_expense_under_budget_is_good(self) -> None:
         """An expense below its budget is not flagged."""
-        assert consumption(-50.0, -100.0, is_income=False) == Consumption(
-            ratio=0.5, over=False, bad=False
+        assert consumption(-50.0, -50.0, -100.0, is_income=False) == Consumption(
+            ratio=0.5, over=False, bad=False, unplanned_ratio=0.0
         )
 
     def test_expense_over_budget_is_bad(self) -> None:
         """An expense above its budget is flagged over and bad."""
-        assert consumption(-120.0, -100.0, is_income=False) == Consumption(
-            ratio=1.2, over=True, bad=True
+        assert consumption(-120.0, -120.0, -100.0, is_income=False) == Consumption(
+            ratio=1.2, over=True, bad=True, unplanned_ratio=0.0
         )
 
     def test_income_under_expected_is_not_bad(self) -> None:
         """Under-realized income (salary not received yet) is normal, not bad."""
-        result = consumption(50.0, 100.0, is_income=True)
+        result = consumption(50.0, 50.0, 100.0, is_income=True)
         assert result is not None and not result.bad and not result.over
 
     def test_sign_mismatch_is_bad(self) -> None:
         """An expense where income was planned is always bad."""
-        result = consumption(-30.0, 100.0, is_income=True)
+        result = consumption(-30.0, -30.0, 100.0, is_income=True)
         assert result is not None and result.bad
+
+    def test_unplanned_spending_is_its_own_segment(self) -> None:
+        """Spending linked to nothing fills its own share, not the plan's."""
+        result = consumption(-18.0, 0.0, -20.0, is_income=False)
+        assert result is not None
+        assert (result.ratio, result.unplanned_ratio, result.bad) == (0.0, 0.9, False)
+        assert (result.fill_width, result.unplanned_width) == (0.0, 0.9)
+
+    def test_unplanned_refund_draws_nothing(self) -> None:
+        """A refund outside the plan lowers spending, it is nothing to review."""
+        result = consumption(-10.0, -20.0, -40.0, is_income=False)
+        assert result is not None and result.unplanned_width == 0.0
+
+    def test_unplanned_income_draws_nothing(self) -> None:
+        """A bonus beside the planned salary is not spending to review."""
+        result = consumption(2300.0, 2000.0, 2000.0, is_income=True)
+        assert result is not None and result.unplanned_width == 0.0
+
+    def test_segments_shrink_together_past_the_full_bar(self) -> None:
+        """A paid plan plus extra spending keeps both segments visible."""
+        result = consumption(-150.0, -100.0, -100.0, is_income=False)
+        assert result is not None and not result.bad
+        assert (result.fill_width, result.unplanned_width) == (
+            pytest.approx(2 / 3),
+            pytest.approx(1 / 3),
+        )
 
 
 def _app_with_entertainment(month: date) -> MagicMock:
@@ -139,7 +165,9 @@ class TestConsumptionOfThePlan:
         )
         (row,) = view.planned_expenses
         assert (row.actual, row.linked_actual) == (-18.0, 0.0)
-        assert row.consumption == Consumption(ratio=0.0, over=False, bad=False)
+        assert row.consumption == Consumption(
+            ratio=0.0, over=False, bad=False, unplanned_ratio=pytest.approx(18 / 21)
+        )
         assert (view.exp_actual, view.exp_linked_actual) == (-18.0, 0.0)
 
     def test_home_gauge_ignores_unplanned_spending(self) -> None:

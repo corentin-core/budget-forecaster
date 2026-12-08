@@ -103,7 +103,7 @@
 > **When** the user views that month in the monthly review
 >
 > **Then** Actual shows 18 EUR, Of which planned shows 0 EUR, Forecast shows 39 EUR, and
-> the consumption bar shows 0%
+> the consumption bar shows 0% followed by an orange segment of 86%
 
 ## Consumption Bar Over 100%
 

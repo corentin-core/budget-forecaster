@@ -1231,23 +1231,11 @@ msgstr "Lien créé avec l'opération source"
 msgid "Analytics"
 msgstr "Statistiques"
 
-msgid "Balance evolution"
-msgstr "Évolution du solde"
-
-msgid "Expense breakdown"
-msgstr "Répartition des dépenses"
-
 msgid "No expense data for this period"
 msgstr "Aucune donnée de dépense pour cette période"
 
 msgid "Period: {} — {} ({} months) — monthly average"
 msgstr "Période : {} — {} ({} mois) — moyenne mensuelle"
-
-msgid "Total"
-msgstr "Total"
-
-msgid "Other"
-msgstr "Autres"
 
 msgid "Y"
 msgstr "A"
@@ -1493,8 +1481,12 @@ msgstr "Projection de fin de mois (réel + planifié restant)"
 msgid "Left before reaching the forecast (Forecast minus Actual)"
 msgstr "Ce qu'il reste avant d'atteindre la prévision (Prévision − Réel)"
 
-msgid "Share of the planned amount already used (Of which planned / Planned)"
-msgstr "Part du prévu déjà consommée (Dont prévu / Prévu)"
+msgid ""
+"Share of the planned amount already used (Of which planned / Planned). "
+"Spending outside the plan follows in orange."
+msgstr ""
+"Part du prévu déjà consommée (Dont prévu / Prévu). Les dépenses hors "
+"prévu suivent en orange."
 
 msgid "Of which planned"
 msgstr "Dont prévu"
