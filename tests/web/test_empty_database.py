@@ -36,7 +36,7 @@ def empty_db_fixture(
                     name="bnp",
                     balance=1000.0,
                     currency="EUR",
-                    balance_date=date.today(),
+                    balance_date=date(2026, 7, 1),
                     operations=(),
                 )
             )
