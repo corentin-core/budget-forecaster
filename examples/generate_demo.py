@@ -127,7 +127,8 @@ PLANNED_OPS: list[dict] = [
         "desc": "Savings",
         "amount": -500.00,
         "category": Category.SAVINGS,
-        "day": 29,
+        # A recurrence starting on February 28 stays on the 28th in later months.
+        "day": min(29, monthrange(M_MINUS_3.year, M_MINUS_3.month)[1]),
         "hints": ["SAVINGS TRANSFER", "SAVINGS"],
     },
     {
@@ -260,6 +261,15 @@ def _vary_date(base: date, days: int = 2) -> date:
     return result
 
 
+def _planned_description(hints: list[str], month: date) -> str:
+    """Include every matcher hint without repeating e.g. RENT in RENT PAYMENT."""
+    label = hints[0]
+    for hint in hints[1:]:
+        if hint not in label:
+            label += f" {hint}"
+    return f"{label} {month:%m/%Y}"
+
+
 def _generate_planned_op_operations(
     month_start: date,
 ) -> list[tuple[HistoricOperation, dict]]:
@@ -275,7 +285,7 @@ def _generate_planned_op_operations(
         day = min(po["day"], monthrange(month_start.year, month_start.month)[1])
         op_date = _vary_date(month_start.replace(day=day))
         amount = _vary_amount(po["amount"], 0.02)
-        desc = po["hints"][0] + " " + month_start.strftime("%m/%Y")
+        desc = _planned_description(po["hints"], month_start)
         op = HistoricOperation(
             unique_id=next(ID_COUNTER),
             description=desc,
@@ -412,7 +422,7 @@ def _generate_current_month_bnp_operations() -> list[HistoricOperation]:
         ) <= TODAY.day:
             op_date = min(_vary_date(M_CURRENT.replace(day=day), days=1), TODAY)
             amount = _vary_amount(po["amount"], 0.02)
-            desc = po["hints"][0] + " " + M_CURRENT.strftime("%m/%Y")
+            desc = _planned_description(po["hints"], M_CURRENT)
             ops.append(
                 HistoricOperation(
                     unique_id=next(ID_COUNTER),
